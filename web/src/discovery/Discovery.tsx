@@ -63,7 +63,7 @@ function Listings({ listings }: { listings: ReturnType<typeof parseCatalog> }) {
           <h2 id="listing-count" className="eyebrow">
             <span role="status">{matches.length} {matches.length === 1 ? 'listing' : 'listings'}</span>
           </h2>
-          {filtering && <button type="button" className="btn quiet" onClick={() => setFilters(emptyFilters)}>Clear filters</button>}
+          {filtering && <button type="button" className="btn primary" onClick={() => setFilters(emptyFilters)}>Clear filters</button>}
         </div>
         {matches.length === 0 ? (
           <div className="empty">{filtering
