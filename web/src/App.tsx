@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { Session, User } from '@supabase/supabase-js';
 import { supabase, CHECK_IN_SELECT, DEMO_USERS, DEMO_PASSWORD, firstName, fmtLeft } from './supabase';
 import type { CheckIn, Circle, Spot } from './supabase';
 import CheckInSheet from './CheckInSheet';
@@ -39,7 +39,7 @@ export default function App() {
   if (session === undefined) return <div className="app"><div className="skeleton" /></div>;
   if (!session) return <SignIn joinCode={joinCode} />;
   if (!isDemoProject && session.user.user_metadata.motion_onboarding_complete !== true) {
-    return <Onboarding key={session.user.id} userId={session.user.id} />;
+    return <Onboarding key={session.user.id} user={session.user} />;
   }
   if (joinCode) return <JoinScreen code={joinCode} onDone={() => { sessionStorage.removeItem(JOIN_KEY); setJoinCode(null); }} />;
   return <Home key={session.user.id} session={session} />;
@@ -129,7 +129,11 @@ const onboardingFields = [
   { label: 'Circle name', maxLength: 60, autoComplete: 'off', title: 'Create your first circle' },
 ];
 
-function Onboarding({ userId }: { userId: string }) {
+function Onboarding({ user }: { user: User }) {
+  const userId = user.id;
+  const metadataName = user.user_metadata.display_name;
+  const defaultName = (typeof metadataName === 'string' && metadataName ? metadataName : user.email?.split('@')[0])?.trim();
+  const nameConfirmed = user.user_metadata.motion_onboarding_name_confirmed === true;
   const [step, setStep] = useState<number | null>(null);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
@@ -137,14 +141,18 @@ function Onboarding({ userId }: { userId: string }) {
   const load = useCallback(async () => {
     setErr(null);
     const [profile, spots, circles] = await Promise.all([
-      supabase.from('profiles').select('id').eq('id', userId).maybeSingle(),
+      supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle(),
       supabase.from('spots').select('id').eq('owner_id', userId).limit(1),
       supabase.from('circles').select('id').eq('owner_id', userId).limit(1),
     ]);
     const error = profile.error || spots.error || circles.error;
     if (error) { setErr(`Couldn't load your setup: ${error.message}`); return; }
-    setStep(!profile.data || !spots.data?.length ? 0 : !circles.data?.length ? 2 : 3);
-  }, [userId]);
+    const displayName = profile.data?.display_name;
+    const hasName = !!displayName?.trim() && (nameConfirmed || displayName.trim() !== defaultName);
+    const nextStep = spots.data?.length ? (circles.data?.length ? 3 : 2) : hasName ? 1 : 0;
+    if (nextStep === 0) setValue(displayName ?? '');
+    setStep(nextStep);
+  }, [defaultName, nameConfirmed, userId]);
   useEffect(() => { load(); }, [load]);
 
   const finish = async () => {
@@ -163,8 +171,11 @@ function Onboarding({ userId }: { userId: string }) {
       const { error } = step === 0
         ? await supabase.from('profiles').upsert({ id: userId, display_name: name })
         : await supabase.from(step === 1 ? 'spots' : 'circles').insert({ owner_id: userId, name });
-      if (error) {
-        setErr(`Couldn't save: ${error.message}`);
+      const saveError = step === 0 && !error
+        ? (await supabase.auth.updateUser({ data: { motion_onboarding_name_confirmed: true } })).error
+        : error;
+      if (saveError) {
+        setErr(`Couldn't save: ${saveError.message}`);
       } else {
         setValue('');
         setStep(step + 1);
