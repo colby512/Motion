@@ -4,7 +4,7 @@ import { supabase } from '../supabase';
 import { formatEventDate, RSVP_CHOICES } from './rsvp';
 import type { EventDetails, RsvpStatus } from './rsvp';
 
-type Circle = { id: string; name: string };
+type Circle = { id: string; name: string; owner_id: string };
 type Response = {
   id: string;
   user_id: string | null;
@@ -18,7 +18,7 @@ type PlannedEvent = EventDetails & {
   event_rsvps: Response[];
 };
 
-function NewHang({ circles, onCreated }: { circles: Circle[]; onCreated: () => void }) {
+function NewHang({ circles, userId, onCreated }: { circles: Circle[]; userId: string; onCreated: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -62,7 +62,11 @@ function NewHang({ circles, onCreated }: { circles: Circle[]; onCreated: () => v
         <span className="field-label">Share with</span>
         <select className="input" name="circle" defaultValue="" required>
           <option value="">Pick a gang</option>
-          {circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}
+          {circles.map(circle => (
+            <option key={circle.id} value={circle.id}>
+              {circle.name} · {circle.owner_id === userId ? 'yours' : 'joined'}
+            </option>
+          ))}
         </select>
       </label>
       <p className="section-note">Only the selected gang can see this hang unless you enable an RSVP link.</p>
@@ -190,7 +194,7 @@ export default function PlannedHangs({ userId }: { userId: string }) {
       supabase.from('events')
         .select('id, host_id, title, place_name, starts_at, rsvps_visible, event_rsvps(id, user_id, display_name, status)')
         .order('starts_at').abortSignal(controller.signal),
-      supabase.from('circles').select('id, name').order('name').abortSignal(controller.signal),
+      supabase.from('circles').select('id, name, owner_id').order('name').abortSignal(controller.signal),
     ]).then(([eventResult, circleResult]) => {
       if (controller.signal.aborted) return;
       setError(!!eventResult.error || !!circleResult.error);
@@ -210,7 +214,7 @@ export default function PlannedHangs({ userId }: { userId: string }) {
       {events.length ? events.map(event => <HangCard key={event.id} event={event} userId={userId} refresh={refresh} />)
         : <p className="empty">No hangs have been planned with your gangs yet.</p>}
       <h2 className="eyebrow">Come hang with the gang</h2>
-      {circles.length ? <NewHang circles={circles} onCreated={refresh} />
+      {circles.length ? <NewHang circles={circles} userId={userId} onCreated={refresh} />
         : <p className="empty">Join or start a gang to plan a hang.</p>}
     </>
   );
