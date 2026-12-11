@@ -19,9 +19,16 @@ type PlannedEvent = EventDetails & {
   event_rsvps: Response[];
 };
 
+const AUDIENCES: { value: 'friends' | 'fof' | 'public'; label: string; reach: string }[] = [
+  { value: 'friends', label: 'Friends', reach: 'Only the gang you pick.' },
+  { value: 'fof', label: 'Friend of a friend', reach: 'Also people who share a gang with them, 1–3 steps out, up to your RSVP limit.' },
+  { value: 'public', label: 'Public', reach: 'Anyone signed in to Motion.' },
+];
+
 function NewHang({ circles, userId, onCreated }: { circles: Circle[]; userId: string; onCreated: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [audience, setAudience] = useState<'' | 'friends' | 'fof' | 'public'>('');
 
   const create = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -35,14 +42,22 @@ function NewHang({ circles, userId, onCreated }: { circles: Circle[]; userId: st
       setError('Enter a title, place, time and gang.');
       return;
     }
+    if (!audience) { setError('Choose who can see this hang.'); return; }
+    const depth = Number(fields.get('depth'));
+    const limit = Number(fields.get('limit'));
+    if (audience === 'fof' && !(depth >= 1 && depth <= 3 && limit >= 1)) {
+      setError('Pick how far it reaches and an RSVP limit.');
+      return;
+    }
     setBusy(true);
     setError('');
     const { error } = await supabase.from('events').insert({
-      title, place_name: place, starts_at: startsAt.toISOString(), circle_id: circle,
+      title, place_name: place, starts_at: startsAt.toISOString(), circle_id: circle, audience,
+      ...(audience === 'fof' ? { fof_depth: depth, rsvp_limit: limit } : {}),
     });
     setBusy(false);
     if (error) setError("Couldn't create this hang. Try again.");
-    else { form.reset(); onCreated(); }
+    else { form.reset(); setAudience(''); onCreated(); }
   };
 
   return (
@@ -70,7 +85,33 @@ function NewHang({ circles, userId, onCreated }: { circles: Circle[]; userId: st
           ))}
         </select>
       </label>
-      <p className="section-note">Only the selected gang can see this hang unless you enable an RSVP link.</p>
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <legend className="field-label">Who can see it</legend>
+        {AUDIENCES.map(a => (
+          <label key={a.value} className={`choice ${audience === a.value ? 'on' : ''}`}>
+            <input type="radio" name="audience" value={a.value} checked={audience === a.value} onChange={() => setAudience(a.value)} />
+            <span style={{ flex: 1, minWidth: 0 }}><span className="row-title">{a.label}</span><span className="row-sub" style={{ display: 'block', whiteSpace: 'normal' }}>{a.reach}</span></span>
+          </label>
+        ))}
+      </fieldset>
+      {audience === 'fof' && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <label className="field">
+            <span className="field-label">Reach</span>
+            <select className="input" name="depth" defaultValue="" required>
+              <option value="">Pick</option>
+              <option value="1">1 step out</option>
+              <option value="2">2 steps out</option>
+              <option value="3">3 steps out</option>
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">RSVP limit</span>
+            <input className="input" type="number" name="limit" min={1} max={500} inputMode="numeric" required />
+          </label>
+        </div>
+      )}
+      <p className="section-note">Hangs never show anyone's check-ins, whoever can see them.</p>
       <button className="btn primary block" disabled={busy}>{busy ? 'Creating…' : 'Create hang'}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
