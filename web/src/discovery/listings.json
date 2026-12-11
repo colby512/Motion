@@ -1,0 +1,62 @@
+[
+  {
+    "id": "pickleball",
+    "title": "Open-court pickleball",
+    "interest": "Pickup sports",
+    "time": "Weekend AM",
+    "schedule": "Saturdays · 9 AM",
+    "distance": "Under 2 mi",
+    "skill": "All levels",
+    "description": "Drop-in doubles with rotating partners. Bring a paddle if you have one."
+  },
+  {
+    "id": "run-club",
+    "title": "Easy miles & coffee",
+    "interest": "Running",
+    "time": "Weekend AM",
+    "schedule": "Sundays · 8 AM",
+    "distance": "2–5 mi",
+    "skill": "Beginner",
+    "description": "A short, chat-paced group run with a coffee stop afterward."
+  },
+  {
+    "id": "language-exchange",
+    "title": "Spanish conversation table",
+    "interest": "Languages",
+    "time": "Weekday PM",
+    "schedule": "Tuesdays · 6:30 PM",
+    "distance": "Under 2 mi",
+    "skill": "Beginner",
+    "description": "Practice everyday Spanish and English in small groups with conversation prompts."
+  },
+  {
+    "id": "coworking",
+    "title": "Quiet coworking hour",
+    "interest": "Coworking",
+    "time": "Weekday AM",
+    "schedule": "Thursdays · 10 AM",
+    "distance": "Under 2 mi",
+    "skill": "All levels",
+    "description": "Bring a project for a quiet focus block, followed by an optional coffee break."
+  },
+  {
+    "id": "jam-session",
+    "title": "Acoustic jam circle",
+    "interest": "Music",
+    "time": "Weekday PM",
+    "schedule": "Wednesdays · 7 PM",
+    "distance": "2–5 mi",
+    "skill": "Intermediate",
+    "description": "Bring an acoustic instrument and take turns leading familiar songs."
+  },
+  {
+    "id": "video-meetup",
+    "title": "Weekend filmmaking club",
+    "interest": "Videography",
+    "time": "Weekend PM",
+    "schedule": "Saturdays · 2 PM",
+    "distance": "Over 5 mi",
+    "skill": "All levels",
+    "description": "Bring a phone or camera, try a short shooting prompt and share what you made."
+  }
+]
