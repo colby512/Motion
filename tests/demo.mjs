@@ -22,7 +22,9 @@ const caption = (text) => p.evaluate((t) => {
   el.textContent = t;
 }, text);
 const as = async (name, text) => {
-  await p.goto(BASE); await p.getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
+  await p.goto(BASE);
+  await p.getByRole('button', { name: 'Try the demo' }).click();
+  await p.getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
   await p.getByText('Happening now').waitFor(); await p.waitForTimeout(700); await caption(text);
 };
 const out = async () => { await p.getByRole('button', { name: 'Sign out' }).click(); await p.waitForTimeout(300); };
@@ -30,6 +32,7 @@ const pause = (ms) => p.waitForTimeout(ms);
 
 await p.goto(BASE);
 // clean slate
+await p.getByRole('button', { name: 'Try the demo' }).click();
 await p.getByRole('button', { name: /^Hana / }).click(); await p.getByText('Happening now').waitFor(); await pause(800);
 while (await p.getByRole('button', { name: 'Stop sharing' }).count()) { await p.getByRole('button', { name: 'Stop sharing' }).first().click(); await pause(700); }
 await caption('Hana is at the pickleball courts');
