@@ -1,5 +1,9 @@
 name: ci
 on: [push, pull_request]
+# Access tests share one demo database: never run two at once.
+concurrency:
+  group: demo-db
+  cancel-in-progress: false
 jobs:
   build-and-access-tests:
     runs-on: ubuntu-latest
