@@ -198,7 +198,7 @@ await host.from('spots').delete().eq('id', SPOT_T);
 console.log('\n8. Planned hangs: roles, circle membership and RSVP privacy');
 const hangFields = {
   title: 'Demo paddle hang', place_name: 'Demo courts',
-  starts_at: new Date(Date.now() + 86400000).toISOString(),
+  starts_at: new Date(Date.now() + 86400000).toISOString(), audience: 'friends',
 };
 const { data: hang, error: hangError } = await host.from('events')
   .insert({ ...hangFields, circle_id: C_SPORTS }).select('id').single();
@@ -396,6 +396,41 @@ if (hang) {
     const { error } = await host.from('events').delete().eq('id', hang.id);
     ok(!error, 'host cleans up planned hang and responses', error?.message);
   }
+}
+
+
+console.log('\n10. Event audiences: friends, friend of a friend, public, RSVP limit');
+{
+  const base = { title: 'Test audience hang', place_name: 'Demo hall', starts_at: new Date(Date.now() + 86400000).toISOString(), circle_id: C_GAMES };
+  const sees = async (c, id) => ((await c.from('events').select('id').eq('id', id)).data || []).length === 1;
+  let res = await host.from('events').insert({ title: base.title, place_name: base.place_name, starts_at: base.starts_at, circle_id: C_GAMES }).select('id');
+  ok(!!res.error, 'an event cannot be created without choosing an audience');
+  res = await host.from('events').insert({ ...base, audience: 'fof' }).select('id');
+  ok(!!res.error, 'friend of a friend needs a reach and an RSVP limit');
+  const mk = async (extra) => (await host.from('events').insert({ ...base, ...extra }).select('id').single()).data?.id;
+  const evF = await mk({ audience: 'friends' });
+  const evO = await mk({ audience: 'fof', fof_depth: 1, rsvp_limit: 1 });
+  const evP = await mk({ audience: 'public' });
+  ok(!!evF && !!evO && !!evP, 'host creates one event per audience');
+  ok(await sees(games, evF) && !(await sees(sports, evF)) && !(await sees(outsider, evF)), 'friends: only the Game Night gang sees it');
+  ok(await sees(games, evO) && await sees(sports, evO), 'friend of a friend: Sports member one step out (via Hana) sees it');
+  ok(!(await sees(outsider, evO)), 'friend of a friend: outsider with no shared gang does not');
+  ok(await sees(outsider, evP) && await sees(sports, evP), 'public: any signed-in person sees it');
+  res = await anon.from('events').select('id').eq('id', evP);
+  ok(!!res.error || (res.data || []).length === 0, 'public: anon still cannot list events');
+  res = await games.from('event_rsvps').insert({ event_id: evO, status: 'going' }).select('id');
+  ok(!res.error, 'first RSVP fits under the limit', res.error?.message);
+  res = await sports.from('event_rsvps').insert({ event_id: evO, status: 'going' }).select('id');
+  ok(!!res.error, 'RSVP past the limit is refused by the database');
+  res = await sports.from('event_rsvps').insert({ event_id: evO, status: 'not_going' }).select('id');
+  ok(!res.error, 'declining still works when the hang is full', res.error?.message);
+  res = await outsider.from('event_rsvps').insert({ event_id: evF, status: 'going' }).select('id');
+  ok(!!res.error, 'outsider cannot RSVP to a friends-only hang');
+  res = await host.from('events').update({ audience: 'public' }).eq('id', evF).select('id');
+  ok((res.data || []).length === 1 && await sees(outsider, evF), 'host can widen the audience later');
+  res = await sports.from('events').update({ audience: 'public' }).eq('id', evO).select('id');
+  ok(!res.error && (res.data || []).length === 0, 'non-host cannot change the audience');
+  await host.from('events').delete().in('id', [evF, evO, evP]);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
