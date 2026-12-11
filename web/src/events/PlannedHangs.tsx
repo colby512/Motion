@@ -15,6 +15,7 @@ type PlannedEvent = EventDetails & {
   id: string;
   host_id: string;
   rsvps_visible: boolean;
+  guest_rsvp_limit: number;
   event_rsvps: Response[];
 };
 
@@ -115,6 +116,37 @@ function LinkControls({ eventId }: { eventId: string }) {
   );
 }
 
+function GuestLimit({ eventId, limit, refresh }: { eventId: string; limit: number; refresh: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState(false);
+  const saveLimit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const value = Number(new FormData(e.currentTarget).get('guestLimit'));
+    setBusy(true);
+    setMessage('');
+    const { error } = await supabase.from('events')
+      .update({ guest_rsvp_limit: value }).eq('id', eventId).select('id').single();
+    setBusy(false);
+    setError(!!error);
+    setMessage(error ? "Couldn't save the guest limit. Try again." : 'Guest limit saved.');
+    if (!error) refresh();
+  };
+
+  return (
+    <form className="invite-link" onSubmit={saveLimit}>
+      <label>
+        <span className="field-label">Guest RSVP limit</span>
+        <input key={limit} className="input guest-limit-input" type="number" name="guestLimit"
+          min={1} max={500} step={1} defaultValue={limit} required />
+      </label>{' '}
+      <button className="btn secondary" disabled={busy}>{busy ? 'Saving…' : 'Save limit'}</button>
+      <p className="card-note">Counts responses from the public link only. Gang RSVPs are not limited.</p>
+      {message && <p className={error ? 'error' : 'card-note'} role={error ? 'alert' : 'status'}>{message}</p>}
+    </form>
+  );
+}
+
 function HangCard({ event, userId, refresh }: { event: PlannedEvent; userId: string; refresh: () => void }) {
   const host = event.host_id === userId;
   const own = event.event_rsvps.find(r => r.user_id === userId);
@@ -166,6 +198,7 @@ function HangCard({ event, userId, refresh }: { event: PlannedEvent; userId: str
             ? 'Everyone in the gang can see all RSVPs.'
             : 'Only you can see all RSVPs. Others see only their own.'}</p>
           <LinkControls eventId={event.id} />
+          <GuestLimit eventId={event.id} limit={event.guest_rsvp_limit} refresh={refresh} />
         </>
       ) : (
         <div className="card-actions">
@@ -192,7 +225,7 @@ export default function PlannedHangs({ userId }: { userId: string }) {
     const controller = new AbortController();
     void Promise.all([
       supabase.from('events')
-        .select('id, host_id, title, place_name, starts_at, rsvps_visible, event_rsvps(id, user_id, display_name, status)')
+        .select('id, host_id, title, place_name, starts_at, rsvps_visible, guest_rsvp_limit, event_rsvps(id, user_id, display_name, status)')
         .order('starts_at').abortSignal(controller.signal),
       supabase.from('circles').select('id, name, owner_id').order('name').abortSignal(controller.signal),
     ]).then(([eventResult, circleResult]) => {

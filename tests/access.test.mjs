@@ -146,7 +146,7 @@ const { data: hang, error: hangError } = await host.from('events')
 ok(!hangError && !!hang, 'host creates a private hang for their own circle', hangError?.message);
 if (hang) {
   const readHang = c => c.from('events')
-    .select('id, host_id, title, place_name, starts_at, rsvps_visible, event_rsvps(id, user_id, display_name, status)')
+    .select('id, host_id, title, place_name, starts_at, rsvps_visible, guest_rsvp_limit, event_rsvps(id, user_id, display_name, status)')
     .eq('id', hang.id).maybeSingle();
   const link = (c, enable) => c.rpc('event_rsvp_link', {
     p_event_id: hang.id, ...(enable === undefined ? {} : { p_enable: enable }),
@@ -154,13 +154,16 @@ if (hang) {
   const publicEvent = token => anon.rpc('get_public_event', { p_token: token });
   const setRsvpVisibility = (c, visible) => c.from('events')
     .update({ rsvps_visible: visible }).eq('id', hang.id).select('rsvps_visible');
+  const setGuestLimit = (c, limit) => c.from('events')
+    .update({ guest_rsvp_limit: limit }).eq('id', hang.id).select('guest_rsvp_limit');
   const guestToken = randomUUID();
-  const guestRsvp = (token, status) => anon.rpc('submit_public_event_rsvp', {
-    p_token: token, p_guest_token: guestToken, p_guest_name: 'Demo guest', p_status: status,
+  const guestRsvp = (token, status, responseToken = guestToken) => anon.rpc('submit_public_event_rsvp', {
+    p_token: token, p_guest_token: responseToken, p_guest_name: 'Demo guest', p_status: status,
   });
   try {
     let result = await readHang(sports);
     ok(!result.error && !!result.data, 'Sports member sees the event');
+    ok(result.data?.guest_rsvp_limit === 50, 'hang defaults to 50 guest RSVPs');
     for (const [c, label] of [[games, 'other circle member'], [outsider, 'outsider']]) {
       result = await readHang(c);
       ok(!result.error && !result.data, `${label} does not see the event`);
@@ -193,6 +196,8 @@ if (hang) {
     ok(!result.error && result.data?.length === 0, 'circle member cannot edit event');
     result = await setRsvpVisibility(sports, true);
     ok(!result.error && result.data?.length === 0, 'circle member cannot change RSVP visibility on another host’s hang');
+    result = await setGuestLimit(sports, 1);
+    ok(!result.error && result.data?.length === 0, 'circle member cannot change the guest RSVP limit');
     result = await sports.from('events').select('rsvp_token').eq('id', hang.id);
     ok(!!result.error, 'circle member cannot select RSVP tokens');
 
@@ -236,7 +241,7 @@ if (hang) {
       result = await publicEvent(unknown);
       ok(!result.error && result.data?.length === 0, 'unknown token returns no event');
       result = await guestRsvp(unknown, 'going');
-      ok(!result.error && result.data === false, 'unknown token cannot create an RSVP');
+      ok(!result.error && result.data === 'unavailable', 'unknown token cannot create an RSVP');
       result = await publicEvent(token);
       const publicRow = result.data?.[0];
       ok(!result.error && result.data?.length === 1 &&
@@ -245,9 +250,9 @@ if (hang) {
         Date.parse(publicRow.starts_at) === Date.parse(hangFields.starts_at),
       'public RPC returns only the linked event title, place name and time', result.error?.message);
       result = await guestRsvp(token, 'going');
-      ok(!result.error && result.data === true, 'anon with the link can RSVP', result.error?.message);
+      ok(!result.error && result.data === 'saved', 'anon with the link can RSVP', result.error?.message);
       result = await guestRsvp(token, 'not_going');
-      ok(!result.error && result.data === true, 'guest can update their own response with their response token');
+      ok(!result.error && result.data === 'saved', 'guest can update their own response with their response token');
       result = await readHang(host);
       const replies = result.data?.event_rsvps ?? [];
       const guests = replies.filter(rsvp => rsvp.user_id === null);
@@ -280,6 +285,28 @@ if (hang) {
         ok(!result.error && result.data?.[0]?.rsvps_visible === false, 'host can turn RSVP visibility back off');
         result = await readHang(games);
         ok(!result.error && result.data?.event_rsvps.length === 0, 'turning sharing off hides other responses again');
+
+        console.log('\n10. Per-hang guest RSVP limit');
+        result = await setGuestLimit(host, 0);
+        ok(!!result.error, 'the guest RSVP limit cannot be less than one');
+        result = await setGuestLimit(host, 501);
+        ok(!!result.error, 'the guest RSVP limit cannot exceed 500');
+        result = await setGuestLimit(host, 2);
+        ok(!result.error && result.data?.[0]?.guest_rsvp_limit === 2, 'host sets the guest RSVP limit for a hang');
+        const contenders = await Promise.all([
+          guestRsvp(token, 'going', randomUUID()),
+          guestRsvp(token, 'going', randomUUID()),
+        ]);
+        ok(contenders.every(x => !x.error) && contenders.map(x => x.data).sort().join(',') === 'full,saved',
+          'only one of two simultaneous new guests gets the last slot; member RSVPs do not count');
+        result = await guestRsvp(token, 'going');
+        ok(!result.error && result.data === 'saved', 'existing guest can change their response when the hang is full');
+        result = await readHang(host);
+        const cappedGuests = (result.data?.event_rsvps ?? []).filter(rsvp => rsvp.user_id === null);
+        ok(!result.error && cappedGuests.length === 2 && cappedGuests.every(rsvp => rsvp.status === 'going'),
+          'host sees exactly two guest responses including the existing guest’s change');
+        result = await games.from('event_rsvps').insert(rsvp).select('id').single();
+        ok(!result.error && !!result.data, 'circle member can RSVP after the guest limit is reached', result.error?.message);
       } finally {
         if (!added.error) {
           const { error } = await host.from('circle_members').delete().eq('circle_id', C_SPORTS).eq('user_id', GAMES_ID);
@@ -291,7 +318,7 @@ if (hang) {
       result = await publicEvent(token);
       ok(!result.error && result.data?.length === 0, 'disabled token no longer reveals event details');
       result = await guestRsvp(token, 'going');
-      ok(!result.error && result.data === false, 'disabled token no longer accepts RSVPs');
+      ok(!result.error && result.data === 'unavailable', 'disabled token no longer accepts RSVPs');
       result = await link(host, true);
       ok(!result.error && !!result.data && result.data !== token, 're-enabling issues a fresh link');
     }

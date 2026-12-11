@@ -34,9 +34,10 @@ function GuestResponse({ token }: { token: string }) {
       p_token: token, p_guest_token: guestToken.current, p_guest_name: name.trim(), p_status: status,
     });
     setBusy(false);
-    if (result.error) setError("Couldn't save your RSVP. Try again.");
-    else if (!result.data) setError('This RSVP link is no longer available.');
-    else setSaved(true);
+    if (result.data === 'saved') setSaved(true);
+    else if (result.data === 'full') setError('This hang is full. It can’t accept new guest RSVPs.');
+    else if (result.data === 'unavailable') setError('This RSVP link is no longer available.');
+    else setError("Couldn't save your RSVP. Try again.");
   };
 
   return (
