@@ -12,7 +12,19 @@ Turn "I'm already here, come join" into real hangouts. Save the spots you actual
 cd web && npm install && npm run dev
 ```
 
-Open http://localhost:5173 and tap a demo person. `web/.env.example` shows how to point at another Supabase project; with no env set it uses the demo project's public URL and publishable key.
+Open http://localhost:5173, choose **Try the demo**, and tap a demo person. With no env set the app uses the public demo project's URL and publishable key.
+
+### Enable real sign-in
+
+Use a separate Supabase project for real users. Apply the repo's migrations there, but don't load demo accounts or seed data. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for that project (see `web/.env.example`). The app shows email and Apple sign-in on that project and demo personas only on the public demo. Disable new-user signups in the public demo's Auth settings; seeded users can still sign in.
+
+In the real project's Supabase dashboard:
+
+1. In **Authentication → URL Configuration**, set **Site URL** to your canonical app URL (for example, `https://motion.example.com/`). In **Redirect URLs**, allow the root and `/join/*` on each origin you'll sign in from, such as `http://localhost:5173/` and `http://localhost:5173/join/*` for local development. Motion returns users to the same origin that started sign-in and preserves pending circle invites.
+2. Enable the **Email** provider and allow new users to sign up. Keep `{{ .ConfirmationURL }}` in the **Magic Link** email template, and configure custom SMTP before sending links to real users.
+3. In Apple Developer, configure Sign in with Apple for a primary App ID and create a web **Services ID** associated with it. Register the Supabase Auth domain and the Supabase callback return URL shown in the Apple provider settings (normally `https://<project-ref>.supabase.co/auth/v1/callback`). In **Authentication → Sign In / Providers → Apple**, enable Apple, enter the Services ID and generated Apple client secret, and rotate the secret before it expires. Keep Apple credentials in Supabase, never in `web/`.
+
+On first sign-in, Motion asks for a display name, a saved spot (name only), and an empty circle. None of these steps starts a check-in or shares a spot.
 
 ## Tests
 
@@ -20,7 +32,7 @@ Open http://localhost:5173 and tap a demo person. `web/.env.example` shows how t
 node tests/access.test.mjs          # 39 checks: direct API reads/writes as host, friends, outsider, anon
 node tests/circles.test.mjs         # 36 checks: circles, invite links, leave/remove, per-spot usual circles
 cd web && npm run build && npx vite preview --port 4173 &
-node tests/e2e.mjs                  # 16 checks: check-in flow on an iPhone viewport (needs Playwright)
+node tests/e2e.mjs                  # check-in flow on an iPhone viewport (needs Playwright)
 node tests/e2e-circles.mjs          # 13 checks: create circle → invite link → join → leave → delete
 ```
 

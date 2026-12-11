@@ -1,20 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Session, User } from '@supabase/supabase-js';
 import { supabase, CHECK_IN_SELECT, DEMO_USERS, DEMO_PASSWORD, firstName, fmtLeft } from './supabase';
 import type { CheckIn, Circle, Spot } from './supabase';
-
-type Joined = { id: string; name: string; owner: { display_name: string } | null };
 import CheckInSheet from './CheckInSheet';
 import CircleSheet from './CircleSheet';
 import JoinScreen from './JoinScreen';
 import { Avatar, Icon, Ring, Toast } from './ui';
 
+type Joined = { id: string; name: string; owner: { display_name: string } | null };
+
 const JOIN_KEY = 'motion.pendingInvite';
 function readJoinCode() {
   const m = window.location.pathname.match(/^\/join\/([^/]+)/);
-  if (m) { sessionStorage.setItem(JOIN_KEY, decodeURIComponent(m[1])); window.history.replaceState(null, '', '/'); }
+  if (m) {
+    sessionStorage.setItem(JOIN_KEY, decodeURIComponent(m[1]));
+    window.history.replaceState(null, '', '/' + window.location.search + window.location.hash);
+  }
   return sessionStorage.getItem(JOIN_KEY);
 }
+
+const projectUrl = import.meta.env.VITE_SUPABASE_URL;
+const isDemoProject = !projectUrl || new URL(projectUrl).hostname === 'bwnorshaofnvijeqqqcb.supabase.co';
 
 function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
@@ -30,15 +36,47 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
   const [joinCode, setJoinCode] = useState<string | null>(() => readJoinCode());
-  if (session === undefined) return <div className="app"><div className="skeleton" /></div>;
-  if (!session) return <SignIn invited={!!joinCode} />;
+  if (session === undefined) return <main className="app signin"><div className="skeleton" role="status" aria-label="Loading sign-in" /></main>;
+  if (!session) return <SignIn joinCode={joinCode} />;
+  if (!isDemoProject && session.user.user_metadata.motion_onboarding_complete !== true) {
+    return <Onboarding key={session.user.id} user={session.user} />;
+  }
   if (joinCode) return <JoinScreen code={joinCode} onDone={() => { sessionStorage.removeItem(JOIN_KEY); setJoinCode(null); }} />;
-  return <Home session={session} />;
+  return <Home key={session.user.id} session={session} />;
 }
 
-function SignIn({ invited }: { invited: boolean }) {
+function SignIn({ joinCode }: { joinCode: string | null }) {
+  const [email, setEmail] = useState('');
+  const [showDemo, setShowDemo] = useState(false);
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(() => {
+    const callback = new URL(window.location.href);
+    const hash = new URLSearchParams(callback.hash.slice(1));
+    return callback.searchParams.has('error') || hash.has('error')
+      ? 'Sign-in didn’t finish. Request a new email link or try Apple again.'
+      : null;
+  });
+  const redirectTo = () => new URL(joinCode ? `/join/${encodeURIComponent(joinCode)}` : '/', window.location.origin).href;
+  const sendLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy('email'); setErr(null); setSent(false);
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { emailRedirectTo: redirectTo() },
+    });
+    if (error) setErr(`Couldn't send a sign-in link: ${error.message}`);
+    else setSent(true);
+    setBusy(null);
+  };
+  const signInWithApple = async () => {
+    setBusy('apple'); setErr(null);
+    const { error } = await supabase.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: redirectTo() } });
+    if (error) {
+      setErr(`Couldn't start Apple sign-in: ${error.message}`);
+      setBusy(null);
+    }
+  };
   const go = async (email: string) => {
     setBusy(email); setErr(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password: DEMO_PASSWORD });
@@ -49,23 +87,132 @@ function SignIn({ invited }: { invited: boolean }) {
     <main className="app signin">
       <h1>Motion</h1>
       <p className="lede">Already out? Tell the right friends where you are and why to come, for as long as you're there.</p>
-      {invited && <div className="card"><div className="card-why">Sign in to see your gang invite.</div></div>}
-      <div className="eyebrow">Sign in as a demo person</div>
-      <p className="section-note">Synthetic accounts with fake data. Try the host, then a friend, then the outsider.</p>
-      <div className="list">
-        {DEMO_USERS.map(u => (
-          <button key={u.email} className="row" onClick={() => go(u.email)} disabled={!!busy}>
-            <Avatar name={u.name} />
-            <span className="row-main">
-              <span className="row-title">{u.name}</span>
-              <span className="row-sub" style={{ display: 'block' }}>{u.role}</span>
-            </span>
-            <span className="row-chev">{busy === u.email ? 'Signing in…' : 'Sign in'}</span>
-          </button>
-        ))}
-      </div>
+      {joinCode && <div className="card"><div className="card-why"><Icon name="link" /> Sign in to see your gang invite.</div></div>}
+      {isDemoProject ? <>
+        <button className="btn primary block" onClick={() => setShowDemo(!showDemo)} aria-expanded={showDemo} disabled={!!busy}>Try the demo</button>
+        {showDemo && <>
+          <h2 className="eyebrow">Sign in as a demo person</h2>
+          <p className="section-note">Synthetic accounts with fake data. Try the host, then a friend, then the outsider.</p>
+          <div className="list">
+            {DEMO_USERS.map(u => (
+              <button key={u.email} className="row" onClick={() => go(u.email)} disabled={!!busy}>
+                <Avatar name={u.name} />
+                <span className="row-main">
+                  <span className="row-title">{u.name}</span>
+                  <span className="row-sub" style={{ display: 'block' }}>{u.role}</span>
+                </span>
+                <span className="row-chev">{busy === u.email ? 'Signing in…' : 'Sign in'}</span>
+              </button>
+            ))}
+          </div>
+        </>}
+      </> : <>
+        <form className="field" onSubmit={sendLink}>
+          <label className="field">
+            <span className="field-label">Email address</span>
+            <input className="input" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} disabled={!!busy} />
+          </label>
+          <button className="btn primary block" disabled={!!busy || !email.trim()}>{busy === 'email' ? 'Sending…' : 'Send me a sign-in link'}</button>
+        </form>
+        <button className="btn secondary block" onClick={signInWithApple} disabled={!!busy}>{busy === 'apple' ? 'Opening Apple…' : 'Sign in with Apple'}</button>
+        {sent && <p className="foot-note" role="status"><Icon name="check" /> Check your email for a sign-in link. Open it in this browser to continue.</p>}
+      </>}
       {err && <div className="error" role="alert">{err}</div>}
       <p className="foot-note">No location permission. No public links. Check-ins disappear when time runs out.</p>
+    </main>
+  );
+}
+
+const onboardingFields = [
+  { label: 'Your name', maxLength: 60, autoComplete: 'name', title: 'What should friends call you?' },
+  { label: 'Spot name', maxLength: 80, autoComplete: 'off', title: 'Save your first spot' },
+  { label: 'Gang name', maxLength: 60, autoComplete: 'off', title: 'Create your first gang' },
+];
+
+function Onboarding({ user }: { user: User }) {
+  const userId = user.id;
+  const metadataName = user.user_metadata.display_name;
+  const defaultName = (typeof metadataName === 'string' && metadataName ? metadataName : user.email?.split('@')[0])?.trim();
+  const nameConfirmed = user.user_metadata.motion_onboarding_name_confirmed === true;
+  const [step, setStep] = useState<number | null>(null);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const loadRequest = useRef(0);
+  const load = useCallback(async () => {
+    const request = ++loadRequest.current;
+    setErr(null);
+    const [profile, spots, circles] = await Promise.all([
+      supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle(),
+      supabase.from('spots').select('id').eq('owner_id', userId).limit(1),
+      supabase.from('circles').select('id').eq('owner_id', userId).limit(1),
+    ]);
+    if (request !== loadRequest.current) return;
+    const error = profile.error || spots.error || circles.error;
+    if (error) { setErr(`Couldn't load your setup: ${error.message}`); return; }
+    const displayName = profile.data?.display_name;
+    const hasName = !!displayName?.trim() && (nameConfirmed || displayName.trim() !== defaultName);
+    const nextStep = spots.data?.length ? (circles.data?.length ? 3 : 2) : hasName ? 1 : 0;
+    if (nextStep === 0) setValue(displayName ?? '');
+    setStep(nextStep);
+  }, [defaultName, nameConfirmed, userId]);
+  useEffect(() => { load(); }, [load]);
+
+  const finish = async () => {
+    const { error } = await supabase.auth.updateUser({ data: { motion_onboarding_complete: true } });
+    if (error) setErr(`Couldn't finish setup: ${error.message}`);
+  };
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (step === null || busy) return;
+    const name = value.trim();
+    if (step < 3 && !name) return;
+    setBusy(true); setErr(null);
+    if (step === 3) {
+      await finish();
+    } else {
+      const { error } = step === 0
+        ? await supabase.from('profiles').upsert({ id: userId, display_name: name })
+        : await supabase.from(step === 1 ? 'spots' : 'circles').insert({ owner_id: userId, name });
+      const saveError = step === 0 && !error
+        ? (await supabase.auth.updateUser({ data: { motion_onboarding_name_confirmed: true } })).error
+        : error;
+      if (saveError) {
+        setErr(`Couldn't save: ${saveError.message}`);
+      } else {
+        loadRequest.current++;
+        setValue('');
+        setStep(step + 1);
+        if (step === 2) await finish();
+      }
+    }
+    setBusy(false);
+  };
+  const field = step === null ? null : onboardingFields[step];
+  return (
+    <main className="app signin">
+      <h1>Set up Motion</h1>
+      {step === null ? (
+        err ? <button className="btn secondary" onClick={load}>Retry</button> : <div className="skeleton" role="status" aria-label="Loading setup" />
+      ) : (
+        <form className="field" onSubmit={save}>
+          {field && <>
+            <p className="eyebrow">Step {step + 1} of 3</p>
+            <h2 className="card-title">{field.title}</h2>
+            {step === 1 && <p className="section-note">Just a place name. No location needed.</p>}
+            {step === 2 && <p className="section-note">Your gang starts empty. Nothing is shared automatically.</p>}
+            <label className="field">
+              <span className="field-label">{field.label}</span>
+              <input key={step} className="input" required maxLength={field.maxLength} autoComplete={field.autoComplete} value={value} onChange={e => setValue(e.target.value)} disabled={busy} />
+            </label>
+          </>}
+          <button className="btn primary block" disabled={busy || (!!field && !value.trim())}>
+            {busy ? 'Saving…' : step < 2 ? 'Continue' : 'Finish setup'}
+          </button>
+        </form>
+      )}
+      {err && <div className="error" role="alert">{err}</div>}
+      <button className="btn quiet" disabled={busy} onClick={() => supabase.auth.signOut()}><Icon name="logout" /> Sign out</button>
     </main>
   );
 }
@@ -199,7 +346,7 @@ function Home({ session }: { session: Session }) {
     <main className="app">
       <header className="topbar">
         <div>
-          <div className="brand">Motion<span className="demo-badge">Demo data</span>{liveOn && <span className="pill live" style={{ marginLeft: 8, verticalAlign: 'middle' }} title="Updates arrive instantly">Live</span>}</div>
+          <div className="brand">Motion{isDemoProject && <span className="demo-badge">Demo data</span>}{liveOn && <span className="pill live" style={{ marginLeft: 8, verticalAlign: 'middle' }} title="Updates arrive instantly">Live</span>}</div>
           <div className="whoami">Signed in as {name || '…'}</div>
         </div>
         <button className="btn quiet" onClick={() => supabase.auth.signOut()}><Icon name="logout" /> Sign out</button>

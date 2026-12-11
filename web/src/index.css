@@ -161,6 +161,7 @@ textarea.input { resize: none; min-height: 72px; }
 .signin h1 { font-size: var(--t-num); letter-spacing: -0.03em; }
 .signin p.lede { color: var(--text-2); max-width: 34ch; margin: var(--s3) 0 var(--s6); }
 .signin .row { cursor: pointer; }
+.signin .error { overflow-wrap: anywhere; }
 .foot-note { font-size: var(--t-xs); color: var(--text-3); margin-top: var(--s5); }
 
 /* Icons, avatars, ring, toast */

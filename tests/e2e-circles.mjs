@@ -20,6 +20,7 @@ async function ctxFor() {
   return { ctx, page: await ctx.newPage() };
 }
 async function signIn(page, name) {
+  await page.getByRole('button', { name: 'Try the demo' }).click();
   await page.getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
 }
 // Home is loaded when the skeletons are gone.

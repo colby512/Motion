@@ -19,6 +19,12 @@ async function person(email, opts = {}) {
   const page = await ctx.newPage();
   await page.goto(BASE);
   const nm = { host: 'Hana', sports: 'Sam', games: 'Gia', outsider: 'Oz' }[email.split('@')[0]];
+  const demo = page.getByRole('button', { name: 'Try the demo' });
+  await demo.waitFor();
+  if (email.startsWith('host@')) {
+    ok(await page.getByRole('button', { name: /^Hana / }).count() === 0, 'demo accounts start hidden');
+  }
+  await demo.click();
   await page.getByRole('button', { name: new RegExp('^' + nm + ' ') }).click();
   await page.getByText('Happening now').waitFor();
   await page.waitForFunction(() => !document.querySelector('.skeleton'));

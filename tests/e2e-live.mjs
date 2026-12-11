@@ -8,7 +8,7 @@ const browser = await chromium.launch({ proxy });
 let pass = 0, fail = 0; const ok = (c, n) => { c ? pass++ : fail++; console.log(`  ${c ? 'PASS' : 'FAIL'}  ${n}`); };
 async function open(name) {
   const ctx = await browser.newContext({ ...devices['iPhone 15'] }); const p = await ctx.newPage();
-  await p.goto(BASE); await p.getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
+  await p.goto(BASE); await p.getByRole('button', { name: 'Try the demo' }).click(); await p.getByRole('button', { name: new RegExp('^' + name + ' ') }).click();
   await p.getByText('Happening now').waitFor(); await p.waitForFunction(() => !document.querySelector('.skeleton'));
   return { ctx, p };
 }
