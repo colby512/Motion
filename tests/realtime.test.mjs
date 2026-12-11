@@ -29,7 +29,7 @@ const { data: tmp } = await host.from('spots').insert({ name: 'Test live ' + Dat
 const { data: ci } = await host.rpc('share_check_in', { p_spot_id: tmp.id, p_circle_ids: [IDS.cSports], p_message: 'Test: realtime', p_minutes: 5 });
 for (let i = 0; i < 50 && !got; i++) await new Promise(r => setTimeout(r, 100));
 ok(!!got, 'member receives a ping when the host shares');
-ok(got && JSON.stringify(got.payload ?? {}) === '{}', 'ping carries no data', JSON.stringify(got?.payload));
+ok(got && Object.keys(got.payload ?? {}).every(k => k === 'id') && got.payload?.id !== ci && got.payload?.id !== tmp.id, 'ping carries no app data (only the Realtime message id)', JSON.stringify({ payload: got?.payload, ci, spot: tmp.id }));
 await host.from('spots').delete().eq('id', tmp.id);
 for (const c of [host, sam, oz]) c.removeAllChannels();
 done();
