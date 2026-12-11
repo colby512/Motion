@@ -207,6 +207,8 @@ function Home({ session }: { session: Session }) {
 
       {err && <div className="error" role="alert">{err} <button className="btn quiet" onClick={load}>Retry</button></div>}
 
+      <a className="btn quiet" href="/events">Planned hangs</a>
+
       <h2 className="eyebrow">Happening now</h2>
       {loading && <><div className="skeleton" /><div className="skeleton" /></>}
       {!loading && live.length === 0 && (
