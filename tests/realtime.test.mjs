@@ -22,14 +22,15 @@ r = await join(host, 'user:' + IDS.host); ok(r.status === 'SUBSCRIBED', 'host ma
 
 // A share produces an empty ping for the member.
 let got = null;
-samCh.on('broadcast', { event: 'changed' }, (m) => { got = m; });
-// re-subscribe needed for new handler on some versions: create a fresh channel
+sam.removeChannel(samCh);
 const fresh = sam.channel('circle:' + IDS.cSports, { config: { private: true } }).on('broadcast', { event: 'changed' }, (m) => { got = m; });
 await new Promise(res => fresh.subscribe(st => st === 'SUBSCRIBED' && res()));
-const { data: ci } = await host.rpc('share_check_in', { p_spot_id: IDS.spotPickle, p_circle_ids: [IDS.cSports], p_message: 'Test: realtime', p_minutes: 5 });
+const { data: tmp } = await host.from('spots').insert({ name: 'Test live ' + Date.now() % 100000 }).select('id').single();
+const { data: ci } = await host.rpc('share_check_in', { p_spot_id: tmp.id, p_circle_ids: [IDS.cSports], p_message: 'Test: realtime', p_minutes: 5 });
 for (let i = 0; i < 50 && !got; i++) await new Promise(r => setTimeout(r, 100));
 ok(!!got, 'member receives a ping when the host shares');
 ok(got && JSON.stringify(got.payload ?? {}) === '{}', 'ping carries no data', JSON.stringify(got?.payload));
-await host.from('check_ins').update({ ended_at: new Date().toISOString() }).eq('id', ci);
+await host.from('spots').delete().eq('id', tmp.id);
 for (const c of [host, sam, oz]) c.removeAllChannels();
 done();
+setTimeout(() => process.exit(1), 30000).unref();
