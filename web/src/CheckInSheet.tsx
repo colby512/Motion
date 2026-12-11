@@ -84,13 +84,13 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, usua
             )))}
 
           {step === 1 && (<>
-            <p className="section-note">Pick one or more circles. Only the people listed will see this, and only until it ends.</p>
+            <p className="section-note">Pick one or more gangs. Only the people listed will see this, and only until it ends.</p>
             {usualIds.length > 0 && !sameAsUsual && (
               <button className="btn secondary block" style={{ marginBottom: 12 }} onClick={() => setCircleIds(usualIds)}>
                 Use your usual for {spot?.name}: {usualNames.join(' + ')}
               </button>
             )}
-            {circles.length === 0 && <div className="empty">You don't have any circles yet, so there's no one to share with.</div>}
+            {circles.length === 0 && <div className="empty">You don't have any gangs yet, so there's no one to share with.</div>}
             {circles.map(c => (
               <button key={c.id} className="choice" role="checkbox" aria-checked={circleIds.includes(c.id)} onClick={() => toggleCircle(c.id)}>
                 <span className="check" aria-hidden>{circleIds.includes(c.id) ? '✓' : ''}</span>

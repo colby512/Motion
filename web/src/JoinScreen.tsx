@@ -26,13 +26,13 @@ export default function JoinScreen({ code, onDone }: { code: string; onDone: () 
   const blocked: Record<string, string> = {
     used: 'This invite link was already used. Ask for a new one.',
     expired: 'This invite link has expired. Ask for a new one.',
-    own: 'This is your own circle.',
+    own: 'This is your own gang.',
     member: `You're already in ${preview?.circle_name}.`,
   };
 
   return (
     <main className="app signin">
-      <div className="eyebrow">Circle invite</div>
+      <div className="eyebrow">Gang invite</div>
       {preview === undefined && <div className="skeleton" />}
       {preview === null && <div className="empty">This invite link isn't valid. Check you copied the whole link, or ask for a new one.</div>}
       {preview && (
@@ -42,7 +42,7 @@ export default function JoinScreen({ code, onDone }: { code: string; onDone: () 
           {preview.status === 'ok'
             ? <button className="btn primary big block" onClick={accept} disabled={busy}>{busy ? 'Joining…' : `Join ${preview.circle_name}`}</button>
             : <div className="empty">{blocked[preview.status]}</div>}
-          <p className="foot-note">You can leave a circle any time from Home.</p>
+          <p className="foot-note">You can leave a gang any time from Home.</p>
         </>
       )}
       {err && <div className="error" role="alert">{err}</div>}

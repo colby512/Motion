@@ -49,7 +49,7 @@ function SignIn({ invited }: { invited: boolean }) {
     <main className="app signin">
       <h1>Motion</h1>
       <p className="lede">Already out? Tell the right friends where you are and why to come, for as long as you're there.</p>
-      {invited && <div className="card"><div className="card-why">Sign in to see your circle invite.</div></div>}
+      {invited && <div className="card"><div className="card-why">Sign in to see your gang invite.</div></div>}
       <div className="eyebrow">Sign in as a demo person</div>
       <p className="section-note">Synthetic accounts with fake data. Try the host, then a friend, then the outsider.</p>
       <div className="list">
@@ -181,7 +181,7 @@ function Home({ session }: { session: Session }) {
     e.preventDefault();
     const n = newCircle.trim(); if (!n) return;
     const { data, error } = await supabase.from('circles').insert({ name: n }).select('id').single();
-    if (error) setErr(`Couldn't create circle: ${error.message}`);
+    if (error) setErr(`Couldn't create gang: ${error.message}`);
     else { setNewCircle(''); await load(); setOpenCircle(data.id); }
   };
   const leave = async (c: Joined) => {
@@ -210,7 +210,7 @@ function Home({ session }: { session: Session }) {
       <h2 className="eyebrow">Happening now</h2>
       {loading && <><div className="skeleton" /><div className="skeleton" /></>}
       {!loading && live.length === 0 && (
-        <div className="empty hero-empty"><Icon name="users" size={22} /><span>Nobody you know is out right now. When a friend shares a spot with one of your circles, it shows up here until their time runs out.</span></div>
+        <div className="empty hero-empty"><Icon name="users" size={22} /><span>Nobody you know is out right now. When a friend shares a spot with one of your gangs, it shows up here until their time runs out.</span></div>
       )}
       {mine.map(c => <MyCard key={c.id} c={c} now={now} busy={busy === c.id} onStop={() => stop(c.id)} circles={circles ?? []} />)}
       {friends.map(c => <FriendCard key={c.id} c={c} me={me} now={now} busy={busy === c.id} onToggle={() => toggleComing(c)} />)}
@@ -233,11 +233,11 @@ function Home({ session }: { session: Session }) {
         </div>
       )}
 
-      <h2 className="eyebrow">Your circles</h2>
+      <h2 className="eyebrow">Your gangs</h2>
       <p className="section-note">Who you can share with. Tap one to invite or remove people.</p>
       {circles === null ? <div className="skeleton" /> : (
         <div className="list">
-          {circles.length === 0 && <div className="row" style={{ cursor: 'default' }}><span className="section-note" style={{ margin: 0 }}>Make a circle for each group you hang out with, like Sports or Game Night.</span></div>}
+          {circles.length === 0 && <div className="row" style={{ cursor: 'default' }}><span className="section-note" style={{ margin: 0 }}>Make a gang for each group you hang out with, like Sports or Game Night.</span></div>}
           {circles.map(c => (
             <button key={c.id} className="row" onClick={() => setOpenCircle(c.id)}>
               <Avatar name={c.name} square />
@@ -251,14 +251,14 @@ function Home({ session }: { session: Session }) {
             </button>
           ))}
           <form className="inline-form" onSubmit={addCircle}>
-            <input className="input" placeholder="New circle, e.g. Run club" value={newCircle} onChange={e => setNewCircle(e.target.value)} maxLength={60} aria-label="New circle name" />
+            <input className="input" placeholder="New gang, e.g. Run club" value={newCircle} onChange={e => setNewCircle(e.target.value)} maxLength={60} aria-label="New gang name" />
             <button className="btn secondary" disabled={!newCircle.trim()}>Create</button>
           </form>
         </div>
       )}
 
       {joined && joined.length > 0 && (<>
-        <h2 className="eyebrow">Circles you're in</h2>
+        <h2 className="eyebrow">Gangs you're in</h2>
         <div className="list">
           {joined.map(c => (
             <div key={c.id} className="row" style={{ cursor: 'default' }}>
@@ -282,7 +282,7 @@ function Home({ session }: { session: Session }) {
       )}
       {sheetSpot !== false && spots && circles && (
         <CheckInSheet spots={spots} circles={circles} initialSpot={sheetSpot} myName={name} usual={usual}
-          onClose={() => setSheetSpot(false)} onShared={() => { setSheetSpot(false); load(); flash('You’re live. Your circles can see it now.'); }} />
+          onClose={() => setSheetSpot(false)} onShared={() => { setSheetSpot(false); load(); flash('You’re live. Your gangs can see it now.'); }} />
       )}
       <Toast text={toast} />
     </main>

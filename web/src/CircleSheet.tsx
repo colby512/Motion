@@ -45,7 +45,7 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
 
   const share = async (code: string) => {
     const url = inviteUrl(code);
-    const text = `Join my ${circle.name} circle on Motion`;
+    const text = `Join my ${circle.name} gang on Motion`;
     try {
       if (navigator.share) { await navigator.share({ title: 'Motion', text, url }); return; }
       await navigator.clipboard.writeText(url); setCopied(code); setTimeout(() => setCopied(null), 2000);
@@ -60,7 +60,7 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
       <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="circle-title">
         <div className="sheet-head">
           <div>
-            <div className="sheet-step">Circle</div>
+            <div className="sheet-step">Gang</div>
             <h2 className="sheet-title" id="circle-title">{circle.name}</h2>
           </div>
           <button className="btn quiet" onClick={onClose}>Done</button>
@@ -115,10 +115,10 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
             ? <button className="btn danger block" onClick={() => setConfirmDelete(true)}>Delete {circle.name}</button>
             : (<div className="card">
                 <div className="card-why">Delete {circle.name}?</div>
-                <div className="card-note">Members lose access to anything you shared with this circle. This can't be undone.</div>
+                <div className="card-note">Members lose access to anything you shared with this gang. This can't be undone.</div>
                 <div className="card-actions">
                   <button className="btn secondary" onClick={() => setConfirmDelete(false)}>Keep it</button>
-                  <button className="btn danger block" onClick={del} disabled={busy === 'delete'}>{busy === 'delete' ? 'Deleting…' : 'Delete circle'}</button>
+                  <button className="btn danger block" onClick={del} disabled={busy === 'delete'}>{busy === 'delete' ? 'Deleting…' : 'Delete gang'}</button>
                 </div>
               </div>)}
           {err && <div className="error" role="alert">{err}</div>}

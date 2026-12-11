@@ -32,10 +32,10 @@ export const CHECK_IN_SELECT =
 
 export const DEMO_PASSWORD = 'motion-demo-2026'; // synthetic demo accounts only
 export const DEMO_USERS = [
-  { email: 'host@motion.demo', name: 'Hana', role: 'Host · owns Sports and Game Night circles' },
-  { email: 'sports@motion.demo', name: 'Sam', role: 'In Hana’s Sports circle' },
-  { email: 'games@motion.demo', name: 'Gia', role: 'In Hana’s Game Night circle' },
-  { email: 'outsider@motion.demo', name: 'Oz', role: 'Not in any of Hana’s circles' },
+  { email: 'host@motion.demo', name: 'Hana', role: 'Host · owns Sports and Game Night gangs' },
+  { email: 'sports@motion.demo', name: 'Sam', role: 'In Hana’s Sports gang' },
+  { email: 'games@motion.demo', name: 'Gia', role: 'In Hana’s Game Night gang' },
+  { email: 'outsider@motion.demo', name: 'Oz', role: 'Not in any of Hana’s gangs' },
 ];
 
 export function initials(s: string) {

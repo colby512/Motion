@@ -133,6 +133,65 @@ ok(r.length === 0, 'friend loses access once expired');
 // Clean up: end remaining test check-ins.
 await host.from('check_ins').update({ ended_at: new Date().toISOString() }).in('id', [ciGames, ciShort]).is('ended_at', null);
 
+// ---------- Gang roles: co-leaders, hand-off, leader leaves ----------
+const GAMES_ID = '33333333-3333-4333-8333-333333333333';
+const HOST_ID = '11111111-1111-4111-8111-111111111111';
+await host.from('circles').delete().like('name', 'Test roles%');
+const { data: gang } = await host.from('circles').insert({ name: 'Test roles ' + Date.now() % 100000 }).select('id').single();
+const G = gang.id;
+await host.from('circle_members').insert([{ circle_id: G, user_id: SPORTS_ID }]);
+await sleep(50);
+await host.from('circle_members').insert([{ circle_id: G, user_id: GAMES_ID }]);
+
+let e = (await sports.rpc('set_gang_role', { p_circle_id: G, p_user_id: SPORTS_ID, p_role: 'co_leader' })).error;
+ok(!!e, 'member cannot make themselves co-leader');
+e = (await host.rpc('set_gang_role', { p_circle_id: G, p_user_id: GAMES_ID, p_role: 'co_leader' })).error;
+ok(!e, 'leader makes a member co-leader', e?.message);
+r = (await games.from('circle_members').select('user_id, role').eq('circle_id', G)).data || [];
+ok(r.length === 2, 'co-leader sees every member of the gang', JSON.stringify(r));
+r = (await sports.from('circle_members').select('user_id').eq('circle_id', G)).data || [];
+ok(r.length === 1 && r[0].user_id === SPORTS_ID, 'plain member sees only their own membership');
+e = (await games.rpc('set_gang_role', { p_circle_id: G, p_user_id: SPORTS_ID, p_role: 'co_leader' })).error;
+ok(!!e, 'co-leader cannot change roles');
+upd = await sports.from('circle_members').update({ role: 'co_leader' }).eq('circle_id', G).eq('user_id', SPORTS_ID).select();
+ok(!!upd.error || (upd.data || []).length === 0, 'member cannot edit their role directly');
+let inv = await games.from('circle_invites').insert({ circle_id: G }).select('id').single();
+ok(!inv.error, 'co-leader creates an invite link', inv.error?.message);
+const INV = inv.data?.id;
+inv = await sports.from('circle_invites').insert({ circle_id: G }).select('id');
+ok(!!inv.error, 'plain member cannot create an invite link');
+e = (await outsider.rpc('transfer_gang', { p_circle_id: G, p_user_id: '44444444-4444-4444-8444-444444444444' })).error;
+ok(!!e, 'outsider cannot take over a gang');
+e = (await games.rpc('transfer_gang', { p_circle_id: G, p_user_id: GAMES_ID })).error;
+ok(!!e, 'co-leader cannot take the leader role');
+e = (await anon.rpc('leave_gang', { p_circle_id: G })).error;
+ok(!!e, 'anon cannot call leave_gang');
+e = (await host.rpc('transfer_gang', { p_circle_id: G, p_user_id: '44444444-4444-4444-8444-444444444444' })).error;
+ok(!!e, 'leader cannot hand off to someone outside the gang');
+
+const { data: leftTo, error: leaveErr } = await host.rpc('leave_gang', { p_circle_id: G });
+ok(!leaveErr && leftTo === GAMES_ID, 'leader leaves: role passes to the co-leader before longer-standing members', leaveErr?.message || leftTo);
+r = (await games.from('circles').select('id, owner_id').eq('id', G)).data || [];
+ok(r.length === 1 && r[0].owner_id === GAMES_ID, 'gang survives with the new leader');
+r = (await host.from('circles').select('id').eq('id', G)).data || [];
+ok(r.length === 0, 'former leader no longer sees the gang after leaving');
+r = (await games.from('circle_invites').select('id').eq('id', INV)).data || [];
+ok(r.length === 1, 'invite links survive the leader leaving');
+r = (await games.from('circle_members').select('user_id').eq('circle_id', G)).data || [];
+ok(r.length === 1 && r[0].user_id === SPORTS_ID, 'new leader is not listed twice and the member stays');
+
+e = (await games.rpc('transfer_gang', { p_circle_id: G, p_user_id: SPORTS_ID })).error;
+ok(!e, 'new leader hands off to a member', e?.message);
+r = (await sports.from('circle_members').select('user_id, role').eq('circle_id', G)).data || [];
+ok(r.length === 1 && r[0].user_id === GAMES_ID && r[0].role === 'co_leader', 'previous leader stays on as co-leader', JSON.stringify(r));
+upd = await games.from('circle_members').delete().eq('circle_id', G).eq('user_id', GAMES_ID).select();
+ok(!upd.error, 'co-leader can still leave on their own');
+e = (await sports.rpc('leave_gang', { p_circle_id: G })).error;
+ok(!!e, 'last person cannot leave and orphan the gang');
+const del = await sports.from('circles').delete().eq('id', G).select('id');
+ok((del.data || []).length === 1, 'sole leader can delete the gang', del.error?.message);
+void HOST_ID;
+
 await host.from('spots').delete().eq('id', SPOT_T);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

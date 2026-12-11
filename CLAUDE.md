@@ -10,7 +10,7 @@
 
 ## Run
 - App: `cd web && npm install && npm run dev`
-- Access tests: `node tests/access.test.mjs` (39 checks). Browser: `node tests/e2e.mjs` with BASE_URL set (16 checks).
+- Access tests: `node tests/access.test.mjs` (61 checks). Browser: `node tests/e2e.mjs` with BASE_URL set (16 checks).
 
 ## Design (hairline-design bar)
 - Tokens only, from `web/src/index.css`: neutrals (bg, surface, raised), text, text-2, text-3, line, control, one accent (cobalt #2F5BEA light / #7C9BFF dark), success, danger. Text pairs are AA in both themes (ratios noted in the file).

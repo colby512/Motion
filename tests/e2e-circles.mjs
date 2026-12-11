@@ -31,7 +31,7 @@ await hp.goto(BASE); await signIn(hp, 'Hana'); await ready(hp);
 while (await hp.getByRole('button', { name: 'Stop sharing' }).count()) { await hp.getByRole('button', { name: 'Stop sharing' }).first().click(); await hp.waitForTimeout(700); }
 
 console.log('Create circle + invite link');
-await hp.getByLabel('New circle name').fill(CIRCLE);
+await hp.getByLabel('New gang name').fill(CIRCLE);
 await hp.getByRole('button', { name: 'Create', exact: true }).click();
 await hp.getByRole('dialog').getByText('Members · 0').waitFor();
 ok(true, 'new circle opens its manage sheet');
@@ -47,14 +47,14 @@ await hp.getByRole('button', { name: 'Done' }).click();
 console.log('Outsider opens link, signs in, joins');
 const oz = await ctxFor(); const op = oz.page;
 await op.goto(link.replace(/^https?:\/\/[^/]+/, BASE));
-ok(await op.getByText('Sign in to see your circle invite.').isVisible(), 'signed-out visitor is asked to sign in first');
+ok(await op.getByText('Sign in to see your gang invite.').isVisible(), 'signed-out visitor is asked to sign in first');
 await signIn(op, 'Oz');
 await op.getByText(`Hana invited you to ${CIRCLE}`).waitFor();
 ok(true, 'join screen names inviter and circle');
 await shot(op, '02-join');
 await op.getByRole('button', { name: `Join ${CIRCLE}` }).click();
-await op.getByText('Circles you\'re in').waitFor();
-ok(await op.getByText(CIRCLE).isVisible(), 'circle listed under “Circles you’re in”');
+await op.getByText('Gangs you\'re in').waitFor();
+ok(await op.getByText(CIRCLE).isVisible(), 'circle listed under “Gangs you’re in”');
 
 console.log('Host shares with the new circle, remembers it for the spot');
 await hp.reload(); await ready(hp);
@@ -89,7 +89,7 @@ await hp.getByRole('button', { name: 'Cancel' }).click();
 
 console.log('Leave');
 await op.getByRole('button', { name: `Leave ${CIRCLE}` }).click();
-await op.getByText('Circles you\'re in').waitFor({ state: 'detached' });
+await op.getByText('Gangs you\'re in').waitFor({ state: 'detached' });
 await op.reload(); await ready(op);
 ok(await op.getByText('Riverside run loop').count() === 0, 'after leaving, the check-in is gone');
 
@@ -103,7 +103,7 @@ console.log('Host stops and deletes the circle');
 await hp.getByRole('article', { name: /Riverside/ }).getByRole('button', { name: 'Stop sharing' }).click();
 await hp.getByRole('button', { name: new RegExp(CIRCLE) }).click();
 await hp.getByRole('button', { name: `Delete ${CIRCLE}` }).click();
-await hp.getByRole('button', { name: 'Delete circle' }).click();
+await hp.getByRole('button', { name: 'Delete gang' }).click();
 await hp.getByRole('dialog').waitFor({ state: 'detached' });
 await hp.waitForTimeout(800);
 ok(await hp.getByText(CIRCLE).count() === 0, 'circle deleted');
