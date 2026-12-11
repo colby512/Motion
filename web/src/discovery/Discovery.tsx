@@ -11,6 +11,7 @@ export default function Discovery() {
     <main className="app discovery">
       <header className="topbar">
         <div className="brand">Motion<span className="demo-badge">Demo data</span></div>
+        <a className="btn quiet" href="/">Home</a>
       </header>
 
       <h1 className="discovery-title">Discovery</h1>

@@ -199,3 +199,4 @@ textarea.input { resize: none; min-height: 72px; }
 .landing-points .icon { color: var(--success); margin-top: 2px; }
 a.btn { text-decoration: none; }
 .landing-steps .row-sub { white-space: normal; overflow: visible; text-overflow: clip; }
+.quick-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin: var(--s2) 0 0; }
