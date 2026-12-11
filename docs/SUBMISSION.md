@@ -12,12 +12,12 @@ Event: Supabase Builder Day. Attendees vote, the top 3 per city demo on stage, j
 Run `node scripts/deadline.mjs` for the time left and the next action.
 
 ## Submit checklist
-- [ ] Live URL loads on a phone: https://motion-triad-wealth.vercel.app
-- [ ] CI green on `main` (build + API access tests)
-- [ ] Production browser suites pass (`BASE_URL=https://motion-triad-wealth.vercel.app node tests/e2e.mjs`)
-- [ ] Demo video: `docs/motion-demo.mp4`
-- [ ] Repo public link: https://github.com/colby512/Motion (README explains run + tests)
-- [ ] One-line pitch: "Share where you already are, only with the friends you choose, only while you're there."
+- [x] Live URL loads on a phone: https://motion-triad-wealth.vercel.app
+- [x] CI green on `main` (build + API access tests)
+- [x] Production browser suites pass (`BASE_URL=https://motion-triad-wealth.vercel.app node tests/e2e.mjs`)
+- [x] Demo video: `docs/motion-demo.mp4`
+- [x] Repo public link: https://github.com/colby512/Motion (README explains run + tests)
+- [x] One-line pitch: "Share where you already are, only with the friends you choose, only while you're there."
 
 ## Rules for agents near the deadline
 - After feature freeze, merge nothing that hasn't passed CI and the production suites.
