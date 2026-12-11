@@ -8,7 +8,7 @@ const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string) || 'sb_pub
 export const supabase = createClient(url, key);
 
 export type Spot = { id: string; name: string };
-export type Member = { user_id: string; profile: { display_name: string } | null };
+export type Member = { user_id: string; role?: 'member' | 'co_leader'; added_at?: string; profile: { display_name: string } | null };
 export type Circle = { id: string; name: string; members: Member[] };
 export type CheckIn = {
   id: string;

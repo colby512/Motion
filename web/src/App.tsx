@@ -91,7 +91,7 @@ function Home({ session }: { session: Session }) {
     const [p, s, c, f, j, u] = await Promise.all([
       supabase.from('profiles').select('display_name').eq('id', me).maybeSingle(),
       supabase.from('spots').select('id, name').eq('owner_id', me).order('created_at'),
-      supabase.from('circles').select('id, name, members:circle_members(user_id, profile:profiles(display_name))').eq('owner_id', me).order('created_at'),
+      supabase.from('circles').select('id, name, members:circle_members(user_id, role, added_at, profile:profiles(display_name))').eq('owner_id', me).order('created_at'),
       supabase.from('check_ins').select(CHECK_IN_SELECT).is('ended_at', null).gt('ends_at', nowIso).order('ends_at'),
       supabase.from('circle_members').select('circle:circles(id, name, owner:profiles!circles_owner_id_fkey(display_name))').eq('user_id', me),
       supabase.from('spot_usual_circles').select('spot_id, circle_id'),
