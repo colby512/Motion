@@ -8,12 +8,14 @@ Live: https://motion-triad-wealth.vercel.app (demo accounts only, synthetic data
 - Circles: create, rename, delete; members can leave; owners remove members.
 - Invite links (`/join/<code>`): single-use, 7-day, revocable, 128-bit random. The invitee signs in, sees "Hana invited you to Sports", and joins.
 - Per-spot usual circles, offered as a one-tap suggestion and never preselected.
+- Realtime: friends' feeds update in about 1 s on share, stop and "I'm coming". The database sends empty pings on private channels, authorized by RLS on realtime.messages, and every read still goes through RLS.
 
 ## Test counts (all passing)
 - tests/access.test.mjs: 39 (API, as host, friends, outsider and anon)
 - tests/circles.test.mjs: 36 (API)
 - tests/e2e.mjs: 16 (browser, iPhone viewport, local and production)
 - tests/e2e-circles.mjs: 13 (browser)
+- tests/e2e-live.mjs: 4 (browser, realtime)
 
 ## Not done
 - Real sign-in (magic link or Sign in with Apple). Only demo accounts exist, so anyone can post as Hana on the public demo.

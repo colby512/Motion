@@ -117,6 +117,38 @@ function Home({ session }: { session: Session }) {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
   }, [load]);
 
+  // Realtime: empty "changed" pings on private topics (authorized by RLS on realtime.messages).
+  // Every ping just triggers a re-read, so what each person sees is still decided by RLS.
+  const [liveOn, setLiveOn] = useState(false);
+  const topics = useMemo(() => {
+    const ids = [...(circles ?? []).map(c => c.id), ...(joined ?? []).map(c => c.id)];
+    return ['user:' + me, ...[...new Set(ids)].sort().map(id => 'circle:' + id)].join(',');
+  }, [circles, joined, me]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ping = () => { clearTimeout(timer); timer = setTimeout(load, 150); };
+    const names = topics.split(',');
+    const status: Record<string, string> = {};
+    let chans: ReturnType<typeof supabase.channel>[] = [];
+    let cancelled = false;
+    (async () => {
+      await supabase.realtime.setAuth(session.access_token);
+      if (cancelled) return;
+      chans = names.map(t => supabase.channel(t, { config: { private: true } })
+        .on('broadcast', { event: 'changed' }, ping)
+        .subscribe(st => { status[t] = st; setLiveOn(names.every(n => status[n] === 'SUBSCRIBED')); }));
+    })();
+    return () => { cancelled = true; clearTimeout(timer); chans.forEach(c => supabase.removeChannel(c)); setLiveOn(false); };
+  }, [topics, load, session.access_token]);
+
+  // Re-read when the next visible check-in expires, so it drops off without waiting for the poll.
+  useEffect(() => {
+    const next = (feed ?? []).map(c => new Date(c.ends_at).getTime()).filter(t => t > Date.now()).sort((a, b) => a - b)[0];
+    if (!next) return;
+    const t = setTimeout(load, Math.min(next - Date.now() + 500, 2 ** 31 - 1));
+    return () => clearTimeout(t);
+  }, [feed, load]);
+
   const live = useMemo(() => (feed ?? []).filter(c => new Date(c.ends_at).getTime() > now && !c.ended_at), [feed, now]);
   const mine = live.filter(c => c.host_id === me);
   const friends = live.filter(c => c.host_id !== me);
@@ -164,7 +196,7 @@ function Home({ session }: { session: Session }) {
     <main className="app">
       <header className="topbar">
         <div>
-          <div className="brand">Motion<span className="demo-badge">Demo data</span></div>
+          <div className="brand">Motion<span className="demo-badge">Demo data</span>{liveOn && <span className="pill live" style={{ marginLeft: 8, verticalAlign: 'middle' }} title="Updates arrive instantly">Live</span>}</div>
           <div className="whoami">Signed in as {name || '…'}</div>
         </div>
         <button className="btn quiet" onClick={() => supabase.auth.signOut()}>Sign out</button>

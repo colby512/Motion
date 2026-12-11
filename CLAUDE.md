@@ -1,5 +1,7 @@
 # Motion: rules for agents (Claude Code, Devin, anyone)
 
+**Deadline first:** read `docs/SUBMISSION.md` and run `node scripts/deadline.mjs` at the start of every session and before any merge. After feature freeze, only fix, test and deploy.
+
 ## Product guardrails
 - No GPS, maps, routes, location history, or public check-in links. Spots are names, not coordinates.
 - Nothing is preselected in the audience step. Zero circles cannot be shared.

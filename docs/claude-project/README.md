@@ -13,6 +13,7 @@ iPhone-first app that turns "I'm already here, come join" into real hangouts. We
 - `docs/GOAL.md` (product brief and roadmap)
 - `docs/PARALLEL_PLAN.md` (who is doing what)
 - `docs/claude-project/STATUS.md` (what's live, what passed, what's next)
+- `docs/SUBMISSION.md` (deadline tracker and submit checklist)
 - `supabase/migrations/` (the whole folder: schema and access rules)
 - `web/src/` (the whole folder: the app)
 - `tests/access.test.mjs` and `tests/circles.test.mjs` (the access rules as tests)

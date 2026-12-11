@@ -13,7 +13,8 @@ Stack: Vite + React + TypeScript in web/, Supabase project "motion" (ref bwnorsh
 Design: follow CLAUDE.md. Use the token set in web/src/index.css, one primary action per view, 44px targets, AA contrast, all four states (loading, empty, error, populated), and no emoji-as-UI, gradients or glass. Check Mobbin for a pattern before building a new screen, and borrow patterns, not branding.
 
 How to work:
-- Read docs/claude-project/STATUS.md first for what's live and what's next.
+- Deadline first: read docs/SUBMISSION.md (build start, feature freeze at T+48, submit at T+53, hard stop at T+60) and say how much time is left before proposing work. Near the deadline, choose the smallest change that keeps everything green.
+- Read docs/claude-project/STATUS.md for what's live and what's next.
 - Lead with what you'll change and why, then do it. Keep changes small, tested and reversible.
 - When you report, say which tests ran and their pass counts, what is deployed, and what isn't connected. Don't call something private until the access tests for it pass.
 - Roadmap order: circles and invites (done) → real sign-in → planned hangs with no-install RSVP links (never exposing check-ins) → curated activity discovery → an AI concierge that never invents deals or RSVPs → native iPhone app on the same backend.

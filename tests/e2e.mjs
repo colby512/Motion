@@ -21,7 +21,8 @@ async function person(email, opts = {}) {
   const nm = { host: 'Hana', sports: 'Sam', games: 'Gia', outsider: 'Oz' }[email.split('@')[0]];
   await page.getByRole('button', { name: new RegExp('^' + nm + ' ') }).click();
   await page.getByText('Happening now').waitFor();
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => !document.querySelector('.skeleton'));
+  await page.waitForTimeout(400);
   return { ctx, page };
 }
 const shot = (p, n) => p.screenshot({ path: `${OUT}${n}.png` });
@@ -73,13 +74,13 @@ ok(await oz.page.getByText('Pickleball courts').count() === 0, 'outsider sees no
 await shot(oz.page, '06-outsider-empty');
 
 console.log('Host sees response, stops sharing');
-await hp.reload(); await hp.getByText('Sharing', { exact: true }).waitFor();
+await hp.reload(); await hp.getByText('Sharing', { exact: true }).first().waitFor();
 await hp.getByText('Coming: Sam').waitFor({ timeout: 8000 }).then(() => ok(true, 'host sees “Coming: Sam”'), () => ok(false, 'host sees “Coming: Sam”'));
 await shot(hp, '07-host-coming');
 await hp.getByRole('button', { name: 'Stop sharing' }).click();
 await hp.getByText('Sharing', { exact: true }).waitFor({ state: 'detached' });
 ok(true, 'host stopped sharing');
-await sam.page.reload(); await sam.page.getByText('Happening now').waitFor(); await sam.page.waitForTimeout(1000);
+await sam.page.reload(); await sam.page.getByText('Happening now').waitFor(); await sam.page.waitForFunction(() => !document.querySelector('.skeleton')); await sam.page.waitForTimeout(400);
 ok(await sam.page.getByText('Pickleball courts').count() === 0, 'friend feed drops the check-in after refresh');
 
 // Leave the Game Night demo live for anyone opening the preview.
