@@ -1,0 +1,4 @@
+.events .input { font: inherit; }
+.events .card { overflow-wrap: anywhere; }
+.events .invite-link { margin-top: var(--s3); }
+.events .card-actions { flex-wrap: wrap; }

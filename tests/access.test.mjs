@@ -1,6 +1,7 @@
 // Motion access tests: real sign-ins + direct PostgREST reads/writes with the publishable key only.
 // Run: node tests/access.test.mjs   (reads web/.env.local or env vars)
 import { createClient } from '../web/node_modules/@supabase/supabase-js/dist/index.mjs';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const env = Object.fromEntries(
@@ -127,6 +128,131 @@ ok(r.length === 0, 'friend loses access once expired');
 
 // Clean up: end remaining test check-ins.
 await host.from('check_ins').update({ ended_at: new Date().toISOString() }).in('id', [ciGames, ciShort]).is('ended_at', null);
+
+console.log('\n8. Planned hangs: roles, circle membership and RSVP privacy');
+const hangFields = {
+  title: 'Demo paddle hang', place_name: 'Demo courts',
+  starts_at: new Date(Date.now() + 86400000).toISOString(),
+};
+const { data: hang, error: hangError } = await host.from('events')
+  .insert({ ...hangFields, circle_id: C_SPORTS }).select('id').single();
+ok(!hangError && !!hang, 'host creates a private hang for their own circle', hangError?.message);
+if (hang) {
+  const readHang = c => c.from('events')
+    .select('id, host_id, title, place_name, starts_at, event_rsvps(id, user_id, guest_name, status, person:profiles(display_name))')
+    .eq('id', hang.id).maybeSingle();
+  const link = (c, enable) => c.rpc('event_rsvp_link', {
+    p_event_id: hang.id, ...(enable === undefined ? {} : { p_enable: enable }),
+  });
+  const publicEvent = token => anon.rpc('get_public_event', { p_token: token });
+  const guestToken = randomUUID();
+  const guestRsvp = (token, status) => anon.rpc('submit_public_event_rsvp', {
+    p_token: token, p_guest_token: guestToken, p_guest_name: 'Demo guest', p_status: status,
+  });
+  try {
+    let result = await readHang(sports);
+    ok(!result.error && !!result.data, 'Sports member sees the event');
+    for (const [c, label] of [[games, 'other circle member'], [outsider, 'outsider']]) {
+      result = await readHang(c);
+      ok(!result.error && !result.data, `${label} does not see the event`);
+    }
+    result = await readHang(anon);
+    ok(!!result.error, 'anon cannot read events directly');
+    result = await host.from('events').insert({ ...hangFields, circle_id: C_OZ });
+    ok(!!result.error, 'host cannot create a hang for a circle they do not own');
+    result = await host.from('events').insert(hangFields);
+    ok(!!result.error, 'a hang cannot be created without choosing a circle');
+    result = await sports.from('events').update({ title: 'Hijacked' }).eq('id', hang.id).select('id');
+    ok(!result.error && result.data?.length === 0, 'circle member cannot edit event');
+    result = await sports.from('events').select('rsvp_token').eq('id', hang.id);
+    ok(!!result.error, 'circle member cannot select RSVP tokens');
+
+    const rsvp = { event_id: hang.id, status: 'going' };
+    result = await sports.from('event_rsvps').insert({ ...rsvp, user_id: SPORTS_ID });
+    ok(!!result.error, 'members cannot set RSVP identity directly');
+    result = await outsider.from('event_rsvps').insert(rsvp);
+    ok(!!result.error, 'outsider cannot RSVP directly');
+    result = await anon.from('event_rsvps').insert(rsvp);
+    ok(!!result.error, 'anon cannot RSVP directly');
+    result = await sports.from('event_rsvps').insert(rsvp).select('id, user_id').single();
+    ok(!result.error && result.data?.user_id === SPORTS_ID, 'Sports member RSVPs as themselves', result.error?.message);
+    const memberRsvpId = result.data?.id;
+    if (memberRsvpId) {
+      result = await sports.from('event_rsvps').update({ status: 'not_going' })
+        .eq('id', memberRsvpId).select('status').single();
+      ok(!result.error && result.data?.status === 'not_going', 'Sports member can change their RSVP');
+      result = await host.from('event_rsvps').update({ status: 'going' }).eq('id', memberRsvpId).select('id');
+      ok(!result.error && result.data?.length === 0, "host cannot change a member's RSVP");
+    }
+    result = await outsider.from('event_rsvps').select('id').eq('event_id', hang.id);
+    ok(!result.error && result.data?.length === 0, 'outsider cannot read RSVP rows');
+    result = await anon.from('event_rsvps').select('id').eq('event_id', hang.id);
+    ok(!!result.error, 'anon cannot read RSVP rows');
+
+    console.log('\n9. Public event link: opt-in, minimal payload and revocation');
+    result = await link(host);
+    ok(!result.error && result.data === null, 'public link is disabled by default');
+    result = await link(sports, true);
+    ok(!result.error && result.data === null, 'circle member cannot enable the public link');
+    result = await link(anon, true);
+    ok(!!result.error, 'anon cannot execute link management RPC');
+    const { data: token, error: tokenError } = await link(host, true);
+    ok(!tokenError && !!token && token !== hang.id, 'host explicitly enables a separate random link', tokenError?.message);
+    if (token) {
+      result = await link(sports);
+      ok(!result.error && result.data === null, 'circle member cannot retrieve the enabled token');
+      result = await publicEvent(hang.id);
+      ok(!result.error && result.data?.length === 0, 'event ID does not work as an RSVP token');
+      const unknown = randomUUID();
+      result = await publicEvent(unknown);
+      ok(!result.error && result.data?.length === 0, 'unknown token returns no event');
+      result = await guestRsvp(unknown, 'going');
+      ok(!result.error && result.data === false, 'unknown token cannot create an RSVP');
+      result = await publicEvent(token);
+      const publicRow = result.data?.[0];
+      ok(!result.error && result.data?.length === 1 &&
+        Object.keys(publicRow).sort().join(',') === 'place_name,starts_at,title' &&
+        publicRow.title === hangFields.title && publicRow.place_name === hangFields.place_name &&
+        Date.parse(publicRow.starts_at) === Date.parse(hangFields.starts_at),
+      'public RPC returns only the linked event title, place name and time', result.error?.message);
+      result = await guestRsvp(token, 'going');
+      ok(!result.error && result.data === true, 'anon with the link can RSVP', result.error?.message);
+      result = await guestRsvp(token, 'not_going');
+      ok(!result.error && result.data === true, 'guest can update their own response with their response token');
+      result = await readHang(host);
+      const replies = result.data?.event_rsvps ?? [];
+      const guests = replies.filter(rsvp => rsvp.user_id === null);
+      ok(!result.error && replies.some(rsvp => rsvp.user_id === SPORTS_ID) &&
+        guests.length === 1 && guests[0].guest_name === 'Demo guest' && guests[0].status === 'not_going',
+      'only one guest response is stored alongside the member RSVP', result.error?.message);
+      result = await readHang(sports);
+      ok(!result.error && result.data?.event_rsvps.length === 1 &&
+        result.data.event_rsvps[0].user_id === SPORTS_ID, 'circle member sees only their own RSVP');
+      result = await link(host, false);
+      ok(!result.error && result.data === null, 'host disables the link');
+      result = await publicEvent(token);
+      ok(!result.error && result.data?.length === 0, 'disabled token no longer reveals event details');
+      result = await guestRsvp(token, 'going');
+      ok(!result.error && result.data === false, 'disabled token no longer accepts RSVPs');
+      result = await link(host, true);
+      ok(!result.error && !!result.data && result.data !== token, 're-enabling issues a fresh link');
+    }
+
+    const remove = await host.from('circle_members').delete().eq('circle_id', C_SPORTS).eq('user_id', SPORTS_ID);
+    try {
+      result = await readHang(sports);
+      const response = await sports.from('event_rsvps').select('id').eq('event_id', hang.id);
+      ok(!remove.error && !result.error && !result.data && !response.error && response.data?.length === 0,
+        'removed member loses direct access to event and RSVP');
+    } finally {
+      const { error } = await host.from('circle_members').insert({ circle_id: C_SPORTS, user_id: SPORTS_ID });
+      ok(!error, 'host restores Sports demo membership', error?.message);
+    }
+  } finally {
+    const { error } = await host.from('events').delete().eq('id', hang.id);
+    ok(!error, 'host cleans up planned hang and responses', error?.message);
+  }
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
