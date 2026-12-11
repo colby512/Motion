@@ -18,3 +18,14 @@ Scope, in the order from the product plan:
 2. File → Add Package Dependencies → `https://github.com/supabase/supabase-swift` (product `Supabase`).
 3. Replace the generated Swift files with the ones in `MotionApp/`.
 4. Run. It uses the publishable key only (never a secret or service_role key).
+
+## iMessage extension (`MotionMessages/`, NOT YET COMPILED)
+Add an **iMessage Extension** target named `MotionMessages` to the same Xcode project and
+replace its view controller with `MotionMessages/MessagesViewController.swift`. Put the
+`supabase` client in a file shared by both targets, and turn on the same App Group for both,
+with the client's auth storage pointed at that group's keychain, so the extension sees the app's sign-in.
+
+What it sends: the bubble says only "I'm out right now" or the hang title; the link opens
+Motion, where the database decides who sees the details. It never sends anything without the
+person tapping Send. WhatsApp has no equivalent extension point for friend group chats, so
+WhatsApp uses the web app's prefilled share links instead.
