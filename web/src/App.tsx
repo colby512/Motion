@@ -2,7 +2,18 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, CHECK_IN_SELECT, DEMO_USERS, DEMO_PASSWORD, initials, firstName, fmtLeft } from './supabase';
 import type { CheckIn, Circle, Spot } from './supabase';
+
+type Joined = { id: string; name: string; owner: { display_name: string } | null };
 import CheckInSheet from './CheckInSheet';
+import CircleSheet from './CircleSheet';
+import JoinScreen from './JoinScreen';
+
+const JOIN_KEY = 'motion.pendingInvite';
+function readJoinCode() {
+  const m = window.location.pathname.match(/^\/join\/([^/]+)/);
+  if (m) { sessionStorage.setItem(JOIN_KEY, decodeURIComponent(m[1])); window.history.replaceState(null, '', '/'); }
+  return sessionStorage.getItem(JOIN_KEY);
+}
 
 function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
@@ -17,11 +28,14 @@ export default function App() {
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+  const [joinCode, setJoinCode] = useState<string | null>(() => readJoinCode());
   if (session === undefined) return <div className="app"><div className="skeleton" /></div>;
-  return session ? <Home session={session} /> : <SignIn />;
+  if (!session) return <SignIn invited={!!joinCode} />;
+  if (joinCode) return <JoinScreen code={joinCode} onDone={() => { sessionStorage.removeItem(JOIN_KEY); setJoinCode(null); }} />;
+  return <Home session={session} />;
 }
 
-function SignIn() {
+function SignIn({ invited }: { invited: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const go = async (email: string) => {
@@ -34,6 +48,7 @@ function SignIn() {
     <main className="app signin">
       <h1>Motion</h1>
       <p className="lede">Already out? Tell the right friends where you are and why to come, for as long as you're there.</p>
+      {invited && <div className="card"><div className="card-why">Sign in to see your circle invite.</div></div>}
       <div className="eyebrow">Sign in as a demo person</div>
       <p className="section-note">Synthetic accounts with fake data. Try the host, then a friend, then the outsider.</p>
       <div className="list">
@@ -65,22 +80,32 @@ function Home({ session }: { session: Session }) {
   const [sheetSpot, setSheetSpot] = useState<string | null | false>(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [newSpot, setNewSpot] = useState('');
+  const [newCircle, setNewCircle] = useState('');
+  const [joined, setJoined] = useState<Joined[] | null>(null);
+  const [usual, setUsual] = useState<Record<string, string[]>>({});
+  const [openCircle, setOpenCircle] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const nowIso = new Date().toISOString();
-    const [p, s, c, f] = await Promise.all([
+    const [p, s, c, f, j, u] = await Promise.all([
       supabase.from('profiles').select('display_name').eq('id', me).maybeSingle(),
       supabase.from('spots').select('id, name').eq('owner_id', me).order('created_at'),
       supabase.from('circles').select('id, name, members:circle_members(user_id, profile:profiles(display_name))').eq('owner_id', me).order('created_at'),
       supabase.from('check_ins').select(CHECK_IN_SELECT).is('ended_at', null).gt('ends_at', nowIso).order('ends_at'),
+      supabase.from('circle_members').select('circle:circles(id, name, owner:profiles!circles_owner_id_fkey(display_name))').eq('user_id', me),
+      supabase.from('spot_usual_circles').select('spot_id, circle_id'),
     ]);
-    const firstErr = p.error || s.error || c.error || f.error;
+    const firstErr = p.error || s.error || c.error || f.error || j.error || u.error;
     if (firstErr) { setErr(`Couldn't refresh: ${firstErr.message}. Pull to retry or check your connection.`); return; }
     setErr(null);
     setName(p.data?.display_name ?? '');
     setSpots(s.data as Spot[]);
     setCircles(c.data as unknown as Circle[]);
     setFeed(f.data as unknown as CheckIn[]);
+    setJoined((j.data as unknown as { circle: Joined | null }[]).map(x => x.circle).filter(Boolean) as Joined[]);
+    const byspot: Record<string, string[]> = {};
+    (u.data ?? []).forEach(r => { (byspot[r.spot_id] ??= []).push(r.circle_id); });
+    setUsual(byspot);
   }, [me]);
 
   // Refresh on open, every 15s, and when the app returns to the foreground. RLS decides what comes back.
@@ -117,6 +142,20 @@ function Home({ session }: { session: Session }) {
     const { error } = await supabase.from('spots').insert({ name: n });
     if (error) setErr(`Couldn't save spot: ${error.message}`); else setNewSpot('');
     load();
+  };
+
+  const addCircle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = newCircle.trim(); if (!n) return;
+    const { data, error } = await supabase.from('circles').insert({ name: n }).select('id').single();
+    if (error) setErr(`Couldn't create circle: ${error.message}`);
+    else { setNewCircle(''); await load(); setOpenCircle(data.id); }
+  };
+  const leave = async (c: Joined) => {
+    setBusy(c.id);
+    const { error } = await supabase.from('circle_members').delete().eq('circle_id', c.id).eq('user_id', me);
+    if (error) setErr(`Couldn't leave: ${error.message}`);
+    await load(); setBusy(null);
   };
 
   const loading = feed === null && !err;
@@ -160,12 +199,12 @@ function Home({ session }: { session: Session }) {
       )}
 
       <h2 className="eyebrow">Your circles</h2>
-      {circles === null ? <div className="skeleton" /> : circles.length === 0 ? (
-        <div className="empty">You don't have circles yet. You can still see check-ins from friends who added you to theirs.</div>
-      ) : (
+      <p className="section-note">Who you can share with. Tap one to invite or remove people.</p>
+      {circles === null ? <div className="skeleton" /> : (
         <div className="list">
+          {circles.length === 0 && <div className="row" style={{ cursor: 'default' }}><span className="section-note" style={{ margin: 0 }}>Make a circle for each group you hang out with, like Sports or Game Night.</span></div>}
           {circles.map(c => (
-            <div key={c.id} className="row" style={{ cursor: 'default' }}>
+            <button key={c.id} className="row" onClick={() => setOpenCircle(c.id)}>
               <span className="mono-badge" aria-hidden>{initials(c.name)}</span>
               <span className="row-main">
                 <span className="row-title">{c.name}</span>
@@ -173,17 +212,41 @@ function Home({ session }: { session: Session }) {
                   {c.members.length ? c.members.map(m => firstName(m.profile?.display_name)).join(', ') : 'No members yet'}
                 </span>
               </span>
+              <span className="row-chev">Manage</span>
+            </button>
+          ))}
+          <form className="inline-form" onSubmit={addCircle}>
+            <input className="input" placeholder="New circle, e.g. Run club" value={newCircle} onChange={e => setNewCircle(e.target.value)} maxLength={60} aria-label="New circle name" />
+            <button className="btn secondary" disabled={!newCircle.trim()}>Create</button>
+          </form>
+        </div>
+      )}
+
+      {joined && joined.length > 0 && (<>
+        <h2 className="eyebrow">Circles you're in</h2>
+        <div className="list">
+          {joined.map(c => (
+            <div key={c.id} className="row" style={{ cursor: 'default' }}>
+              <span className="mono-badge" aria-hidden>{initials(c.name)}</span>
+              <span className="row-main">
+                <span className="row-title">{c.name}</span>
+                <span className="row-sub" style={{ display: 'block' }}>{firstName(c.owner?.display_name)}'s circle</span>
+              </span>
+              <button className="btn quiet" onClick={() => leave(c)} disabled={busy === c.id} aria-label={`Leave ${c.name}`}>{busy === c.id ? 'Leaving…' : 'Leave'}</button>
             </div>
           ))}
         </div>
-      )}
+      </>)}
 
       <div className="dock"><div className="dock-inner">
         <button className="btn primary big block" onClick={() => setSheetSpot(null)} disabled={!spots}>Check in</button>
       </div></div>
 
+      {openCircle && circles?.find(c => c.id === openCircle) && (
+        <CircleSheet circle={circles.find(c => c.id === openCircle)!} onClose={() => setOpenCircle(null)} onChanged={load} />
+      )}
       {sheetSpot !== false && spots && circles && (
-        <CheckInSheet spots={spots} circles={circles} initialSpot={sheetSpot} myName={name}
+        <CheckInSheet spots={spots} circles={circles} initialSpot={sheetSpot} myName={name} usual={usual}
           onClose={() => setSheetSpot(false)} onShared={() => { setSheetSpot(false); load(); }} />
       )}
     </main>
