@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 import { supabase, CHECK_IN_SELECT, DEMO_USERS, DEMO_PASSWORD, firstName, fmtLeft } from './supabase';
 import type { CheckIn, Circle, Spot } from './supabase';
@@ -138,13 +138,16 @@ function Onboarding({ user }: { user: User }) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const loadRequest = useRef(0);
   const load = useCallback(async () => {
+    const request = ++loadRequest.current;
     setErr(null);
     const [profile, spots, circles] = await Promise.all([
       supabase.from('profiles').select('display_name').eq('id', userId).maybeSingle(),
       supabase.from('spots').select('id').eq('owner_id', userId).limit(1),
       supabase.from('circles').select('id').eq('owner_id', userId).limit(1),
     ]);
+    if (request !== loadRequest.current) return;
     const error = profile.error || spots.error || circles.error;
     if (error) { setErr(`Couldn't load your setup: ${error.message}`); return; }
     const displayName = profile.data?.display_name;
@@ -177,6 +180,7 @@ function Onboarding({ user }: { user: User }) {
       if (saveError) {
         setErr(`Couldn't save: ${saveError.message}`);
       } else {
+        loadRequest.current++;
         setValue('');
         setStep(step + 1);
         if (step === 2) await finish();
