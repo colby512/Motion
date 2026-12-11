@@ -74,7 +74,7 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, onCl
             )))}
 
           {step === 1 && (<>
-            <p className="section-note">Pick one or more circles. Nothing is selected until you choose.</p>
+            <p className="section-note">Pick one or more circles. Only the people listed will see this, and only until it ends.</p>
             {circles.length === 0 && <div className="empty">You don't have any circles yet, so there's no one to share with.</div>}
             {circles.map(c => (
               <button key={c.id} className="choice" role="checkbox" aria-checked={circleIds.includes(c.id)} onClick={() => toggleCircle(c.id)}>
