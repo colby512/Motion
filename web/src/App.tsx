@@ -7,10 +7,18 @@ import CircleSheet from './CircleSheet';
 import JoinScreen from './JoinScreen';
 import { Avatar, Icon, Ring, Toast } from './ui';
 import Concierge from './Concierge';
+import SharedCheckIn from './SharedCheckIn';
+import { ShareToChat, checkInLink } from './chat';
 
 type Joined = { id: string; name: string; owner: { display_name: string } | null };
 
 const JOIN_KEY = 'motion.pendingInvite';
+const SHARED_KEY = 'motion.pendingCheckIn';
+function readSharedCheckIn() {
+  const m = window.location.pathname.match(/^\/c\/([0-9a-f-]{36})$/i);
+  if (m) { sessionStorage.setItem(SHARED_KEY, m[1]); window.history.replaceState(null, '', '/'); }
+  return sessionStorage.getItem(SHARED_KEY);
+}
 function readJoinCode() {
   const m = window.location.pathname.match(/^\/join\/([^/]+)/);
   if (m) {
@@ -37,16 +45,19 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
   const [joinCode, setJoinCode] = useState<string | null>(() => readJoinCode());
+  const [sharedId, setSharedId] = useState<string | null>(() => readSharedCheckIn());
   if (session === undefined) return <main className="app signin"><div className="skeleton" role="status" aria-label="Loading sign-in" /></main>;
-  if (!session) return <SignIn joinCode={joinCode} />;
+  if (!session) return <SignIn joinCode={joinCode} sharedId={sharedId} />;
   if (!isDemoProject && session.user.user_metadata.motion_onboarding_complete !== true) {
     return <Onboarding key={session.user.id} user={session.user} />;
   }
+  if (sharedId && !joinCode) return <SharedCheckIn id={sharedId} me={session.user.id} onDone={() => { sessionStorage.removeItem(SHARED_KEY); setSharedId(null); }} />;
   if (joinCode) return <JoinScreen code={joinCode} onDone={() => { sessionStorage.removeItem(JOIN_KEY); setJoinCode(null); }} />;
   return <Home key={session.user.id} session={session} />;
 }
 
-function SignIn({ joinCode }: { joinCode: string | null }) {
+function SignIn({ joinCode, sharedId = null }: { joinCode: string | null; sharedId?: string | null }) {
+  const shared = !!sharedId;
   const [email, setEmail] = useState('');
   const [showDemo, setShowDemo] = useState(false);
   const [sent, setSent] = useState(false);
@@ -58,7 +69,7 @@ function SignIn({ joinCode }: { joinCode: string | null }) {
       ? 'Sign-in didn’t finish. Request a new email link or try Apple again.'
       : null;
   });
-  const redirectTo = () => new URL(joinCode ? `/join/${encodeURIComponent(joinCode)}` : '/', window.location.origin).href;
+  const redirectTo = () => new URL(joinCode ? `/join/${encodeURIComponent(joinCode)}` : sharedId ? `/c/${sharedId}` : '/', window.location.origin).href;
   const sendLink = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy('email'); setErr(null); setSent(false);
@@ -89,6 +100,7 @@ function SignIn({ joinCode }: { joinCode: string | null }) {
       <h1>Motion</h1>
       <p className="lede">Already out? Tell the right friends where you are and why to come, for as long as you're there.</p>
       {joinCode && <div className="card"><div className="card-why"><Icon name="link" /> Sign in to see your gang invite.</div></div>}
+      {shared && !joinCode && <div className="card"><div className="card-why"><Icon name="link" /> Sign in to see what a friend shared with you.</div></div>}
       {isDemoProject ? <>
         <button className="btn primary block" onClick={() => setShowDemo(!showDemo)} aria-expanded={showDemo} disabled={!!busy}>Try the demo</button>
         {showDemo && <>
@@ -463,6 +475,7 @@ function MyCard({ c, now, busy, onStop, circles }: { c: CheckIn; now: number; bu
         {c.responses.length > 0 && <span className="avatar-stack">{c.responses.map(r => <Avatar key={r.user_id} name={r.who?.display_name ?? '?'} size={28} />)}</span>}
         <span>{c.responses.length ? `Coming: ${c.responses.map(r => firstName(r.who?.display_name)).join(', ')}` : 'No one has said they’re coming yet'}</span>
       </div>
+      <ShareToChat label="Nudge a group chat" text={`I'm out right now. Open Motion to see where and how long: ${checkInLink(c.id)}`} />
       <div className="card-actions">
         <button className="btn danger block" onClick={onStop} disabled={busy}>{busy ? 'Stopping…' : 'Stop sharing'}</button>
       </div>

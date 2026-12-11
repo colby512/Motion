@@ -204,3 +204,7 @@ a.btn { text-decoration: none; }
 .link-btn { background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .concierge-meta { display: block; white-space: normal; overflow: visible; }
 .concierge-list { margin-top: var(--s3); }
+/* Share to group chat */
+.chat-share { margin-top: var(--s3); }
+.chat-share-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); margin-top: var(--s1); }
+.chat-share-row .btn { padding: 0 var(--s2); font-size: var(--t-sm); }

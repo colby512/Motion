@@ -433,5 +433,43 @@ console.log('\n10. Event audiences: friends, friend of a friend, public, RSVP li
   await host.from('events').delete().in('id', [evF, evO, evP]);
 }
 
+
+console.log('\n11. Group-chat gang links: multi-use, capped, revocable');
+{
+  await host.from('circles').delete().like('name', 'Test group link%');
+  const { data: gg } = await host.from('circles').insert({ name: 'Test group link ' + Date.now() % 10000 }).select('id').single();
+  const GG = gg.id;
+  let res = await sports.from('circle_invites').insert({ circle_id: GG, max_uses: 5 }).select('id');
+  ok(!!res.error, 'non-member cannot make a group link');
+  res = await host.from('circle_invites').insert({ circle_id: GG, max_uses: 51 }).select('id');
+  ok(!!res.error, 'group links are capped at 50 uses');
+  res = await host.from('circle_invites').insert({ circle_id: GG, max_uses: 2 }).select('id, code').single();
+  ok(!res.error && !!res.data?.code, 'leader makes a 2-use group link', res.error?.message);
+  const code = res.data?.code;
+  res = await anon.rpc('accept_circle_invite', { p_code: code });
+  ok(!!res.error, 'anon cannot use a group link');
+  res = await sports.rpc('accept_circle_invite', { p_code: code });
+  ok(!res.error && res.data === GG, 'first chat member joins', res.error?.message);
+  res = await sports.rpc('accept_circle_invite', { p_code: code });
+  ok(!res.error, 'tapping again as a member is harmless');
+  res = await host.from('circle_invites').select('use_count').eq('code', code).single();
+  ok(res.data?.use_count === 1, 'repeat taps do not use up the link', JSON.stringify(res.data));
+  res = await games.rpc('accept_circle_invite', { p_code: code });
+  ok(!res.error, 'second chat member joins');
+  res = await outsider.rpc('preview_circle_invite', { p_code: code });
+  ok(res.data?.[0]?.status === 'used', 'a full link previews as used to the next person');
+  res = await outsider.rpc('accept_circle_invite', { p_code: code });
+  ok(!!res.error, 'a full group link refuses the next person');
+  res = await host.from('circle_members').select('user_id').eq('circle_id', GG);
+  ok((res.data || []).length === 2, 'exactly the two who used it joined');
+  res = await host.from('circle_invites').insert({ circle_id: GG, max_uses: 5 }).select('id, code').single();
+  await host.from('circle_invites').update({ revoked_at: new Date().toISOString() }).eq('id', res.data.id);
+  res = await outsider.rpc('accept_circle_invite', { p_code: res.data.code });
+  ok(!!res.error, 'a revoked group link refuses everyone');
+  res = await sports.from('circle_invites').select('code').eq('circle_id', GG);
+  ok((res.data || []).length === 0, 'plain members cannot read the gang\'s invite codes');
+  await host.from('circles').delete().eq('id', GG);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

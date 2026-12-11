@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { supabase } from '../supabase';
+import { ShareToChat } from '../chat';
 import { formatEventDate, RSVP_CHOICES } from './rsvp';
 import type { EventDetails, RsvpStatus } from './rsvp';
 
@@ -118,7 +119,7 @@ function NewHang({ circles, userId, onCreated }: { circles: Circle[]; userId: st
   );
 }
 
-function LinkControls({ eventId }: { eventId: string }) {
+function LinkControls({ eventId, title }: { eventId: string; title: string }) {
   const [token, setToken] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -149,6 +150,7 @@ function LinkControls({ eventId }: { eventId: string }) {
             <input className="input" readOnly value={new URL(`/e/${token}`, window.location.origin).href}
               onFocus={e => e.target.select()} />
           </label>
+          <ShareToChat text={`${title}: RSVP here, no app needed ${new URL(`/e/${token}`, window.location.origin).href}`} />
           <button className="btn secondary" disabled={busy} onClick={() => void changeLink(false)}>Disable RSVP link</button>
         </>
       )}
@@ -238,7 +240,7 @@ function HangCard({ event, userId, refresh }: { event: PlannedEvent; userId: str
           <p className="card-note">{event.rsvps_visible
             ? 'Everyone in the gang can see all RSVPs.'
             : 'Only you can see all RSVPs. Others see only their own.'}</p>
-          <LinkControls eventId={event.id} />
+          <LinkControls eventId={event.id} title={event.title} />
           <GuestLimit eventId={event.id} limit={event.guest_rsvp_limit} refresh={refresh} />
         </>
       ) : (

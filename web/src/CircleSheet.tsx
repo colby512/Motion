@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase, firstName } from './supabase';
 import type { Circle } from './supabase';
 import { Avatar, Icon } from './ui';
+import { ShareToChat } from './chat';
 
-type Invite = { id: string; code: string; created_at: string; expires_at: string; revoked_at: string | null; used_at: string | null };
+type Invite = { id: string; code: string; created_at: string; expires_at: string; revoked_at: string | null; used_at: string | null; max_uses: number | null; use_count: number };
 
 export const inviteUrl = (code: string) => `${window.location.origin}/join/${encodeURIComponent(code)}`;
 
@@ -17,7 +18,7 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
 
   const loadInvites = useCallback(async () => {
     const { data, error } = await supabase.from('circle_invites')
-      .select('id, code, created_at, expires_at, revoked_at, used_at')
+      .select('id, code, created_at, expires_at, revoked_at, used_at, max_uses, use_count')
       .eq('circle_id', circle.id).is('revoked_at', null).is('used_at', null)
       .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false });
     if (error) setErr(`Couldn't load invites: ${error.message}`); else setInvites(data as Invite[]);
@@ -40,6 +41,8 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
   const rename = () => run('rename', () => supabase.from('circles').update({ name: name.trim() }).eq('id', circle.id));
   const remove = (userId: string) => run(userId, () => supabase.from('circle_members').delete().eq('circle_id', circle.id).eq('user_id', userId));
   const createInvite = () => run('invite', () => supabase.from('circle_invites').insert({ circle_id: circle.id }), loadInvites);
+  const createGroupLink = () => run('group', () => supabase.from('circle_invites').insert({ circle_id: circle.id, max_uses: 25 }), loadInvites);
+  const groupLink = invites?.find(i => i.max_uses !== null && i.use_count < (i.max_uses ?? 0));
   const revoke = (id: string) => run(id, () => supabase.from('circle_invites').update({ revoked_at: new Date().toISOString() }).eq('id', id), loadInvites);
   const del = () => run('delete', () => supabase.from('circles').delete().eq('id', circle.id), onClose);
   const setRole = (userId: string, role: 'member' | 'co_leader') => run('role' + userId, () => supabase.rpc('set_gang_role', { p_circle_id: circle.id, p_user_id: userId, p_role: role }));
@@ -113,8 +116,8 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
               {invites.map(i => (
                 <div key={i.id} className="row" style={{ cursor: 'default' }}>
                   <span className="row-main">
-                    <span className="row-title">Unused link</span>
-                    <span className="row-sub" style={{ display: 'block' }}>Expires in {daysLeft(i.expires_at)} day{daysLeft(i.expires_at) === 1 ? '' : 's'}</span>
+                    <span className="row-title">{i.max_uses ? 'Group chat link' : 'Unused link'}</span>
+                    <span className="row-sub" style={{ display: 'block' }}>{i.max_uses ? `${i.use_count} of ${i.max_uses} joined · ` : ''}Expires in {daysLeft(i.expires_at)} day{daysLeft(i.expires_at) === 1 ? '' : 's'}</span>
                   </span>
                   <button className="btn quiet" onClick={() => share(i.code)}>{copied === i.code ? 'Copied' : 'Share'}</button>
                   <button className="btn quiet" onClick={() => revoke(i.id)} disabled={busy === i.id}>Revoke</button>
@@ -125,6 +128,14 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
           <button className="btn secondary block" onClick={createInvite} disabled={busy === 'invite'}>
             {busy === 'invite' ? 'Creating…' : <><Icon name="link" /> Create invite link</>}
           </button>
+
+          <h3 className="eyebrow">Group chat</h3>
+          <p className="section-note">Post one link in your WhatsApp or iMessage group. Up to 25 people can join {circle.name} with it for 7 days. The chat only sees the link; what you share stays inside Motion.</p>
+          {groupLink
+            ? <ShareToChat text={`Join our ${circle.name} gang on Motion: ${inviteUrl(groupLink.code)}`} />
+            : <button className="btn secondary block" onClick={createGroupLink} disabled={busy === 'group' || invites === null}>
+                {busy === 'group' ? 'Creating…' : <><Icon name="users" /> Make a group chat link</>}
+              </button>}
 
           <h3 className="eyebrow">Leave</h3>
           {next
