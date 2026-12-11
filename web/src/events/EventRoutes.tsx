@@ -20,7 +20,7 @@ function SignedInHangs() {
         <a className="btn quiet" href="/">Home</a>
       </header>
       {userId === undefined ? <div className="skeleton" role="status" aria-label="Loading" /> :
-        userId === null ? <p className="empty">Sign in on Home to plan a hang with your circle.</p> :
+        userId === null ? <p className="empty">Sign in on Home to plan a hang with your gang.</p> :
           <PlannedHangs key={userId} userId={userId} />}
     </main>
   );

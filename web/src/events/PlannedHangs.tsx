@@ -4,21 +4,21 @@ import { supabase } from '../supabase';
 import { formatEventDate, RSVP_CHOICES } from './rsvp';
 import type { EventDetails, RsvpStatus } from './rsvp';
 
-type OwnedCircle = { id: string; name: string };
+type Circle = { id: string; name: string };
 type Response = {
   id: string;
   user_id: string | null;
-  guest_name: string | null;
+  display_name: string;
   status: RsvpStatus;
-  person: { display_name: string } | null;
 };
 type PlannedEvent = EventDetails & {
   id: string;
   host_id: string;
+  rsvps_visible: boolean;
   event_rsvps: Response[];
 };
 
-function NewHang({ circles, onCreated }: { circles: OwnedCircle[]; onCreated: () => void }) {
+function NewHang({ circles, onCreated }: { circles: Circle[]; onCreated: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -31,7 +31,7 @@ function NewHang({ circles, onCreated }: { circles: OwnedCircle[]; onCreated: ()
     const startsAt = new Date(String(fields.get('startsAt')));
     const circle = String(fields.get('circle'));
     if (!title || !place || !circle || Number.isNaN(startsAt.getTime())) {
-      setError('Enter a title, place, time and circle.');
+      setError('Enter a title, place, time and gang.');
       return;
     }
     setBusy(true);
@@ -61,11 +61,11 @@ function NewHang({ circles, onCreated }: { circles: OwnedCircle[]; onCreated: ()
       <label className="field">
         <span className="field-label">Share with</span>
         <select className="input" name="circle" defaultValue="" required>
-          <option value="">Choose a circle</option>
+          <option value="">Pick a gang</option>
           {circles.map(circle => <option key={circle.id} value={circle.id}>{circle.name}</option>)}
         </select>
       </label>
-      <p className="section-note">Only the selected circle can see this hang unless you enable an RSVP link.</p>
+      <p className="section-note">Only the selected gang can see this hang unless you enable an RSVP link.</p>
       <button className="btn primary block" disabled={busy}>{busy ? 'Creating…' : 'Create hang'}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
@@ -128,19 +128,39 @@ function HangCard({ event, userId, refresh }: { event: PlannedEvent; userId: str
     else refresh();
   };
 
+  const toggleVisibility = async () => {
+    setBusy(true);
+    setError('');
+    const { error } = await supabase.from('events')
+      .update({ rsvps_visible: !event.rsvps_visible }).eq('id', event.id).select('id').single();
+    setBusy(false);
+    if (error) setError("Couldn't change who can see RSVPs. Try again.");
+    else refresh();
+  };
+
   return (
     <article className="card">
       <h3 className="card-title">{event.title}</h3>
       <p className="card-sub">{event.place_name} · <time dateTime={event.starts_at}>{formatEventDate(event.starts_at)}</time></p>
-      {host ? (
+      {(host || event.rsvps_visible) && (
         <>
+          <h4 className="eyebrow">RSVPs</h4>
           {event.event_rsvps.length ? (
             <ul className="card-note">
               {event.event_rsvps.map(r => (
-                <li key={r.id}>{r.guest_name ?? r.person?.display_name ?? 'Circle member'} · {RSVP_CHOICES.find(c => c.value === r.status)?.label}</li>
+                <li key={r.id}>{r.display_name} · {RSVP_CHOICES.find(c => c.value === r.status)?.label}</li>
               ))}
             </ul>
           ) : <p className="card-note">No responses yet.</p>}
+        </>
+      )}
+      {host ? (
+        <>
+          <button className="btn secondary" disabled={busy} aria-pressed={event.rsvps_visible}
+            onClick={() => void toggleVisibility()}>Share RSVPs with the gang</button>
+          <p className="card-note">{event.rsvps_visible
+            ? 'Everyone in the gang can see all RSVPs.'
+            : 'Only you can see all RSVPs. Others see only their own.'}</p>
           <LinkControls eventId={event.id} />
         </>
       ) : (
@@ -159,7 +179,7 @@ function HangCard({ event, userId, refresh }: { event: PlannedEvent; userId: str
 
 export default function PlannedHangs({ userId }: { userId: string }) {
   const [events, setEvents] = useState<PlannedEvent[] | null>(null);
-  const [circles, setCircles] = useState<OwnedCircle[] | null>(null);
+  const [circles, setCircles] = useState<Circle[] | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const refresh = () => setAttempt(n => n + 1);
@@ -168,9 +188,9 @@ export default function PlannedHangs({ userId }: { userId: string }) {
     const controller = new AbortController();
     void Promise.all([
       supabase.from('events')
-        .select('id, host_id, title, place_name, starts_at, event_rsvps(id, user_id, guest_name, status, person:profiles(display_name))')
+        .select('id, host_id, title, place_name, starts_at, rsvps_visible, event_rsvps(id, user_id, display_name, status)')
         .order('starts_at').abortSignal(controller.signal),
-      supabase.from('circles').select('id, name').eq('owner_id', userId).order('name').abortSignal(controller.signal),
+      supabase.from('circles').select('id, name').order('name').abortSignal(controller.signal),
     ]).then(([eventResult, circleResult]) => {
       if (controller.signal.aborted) return;
       setError(!!eventResult.error || !!circleResult.error);
@@ -188,10 +208,10 @@ export default function PlannedHangs({ userId }: { userId: string }) {
     <>
       <h2 className="eyebrow">Your hangs</h2>
       {events.length ? events.map(event => <HangCard key={event.id} event={event} userId={userId} refresh={refresh} />)
-        : <p className="empty">No hangs have been planned with your circles yet.</p>}
-      <h2 className="eyebrow">Plan a hang</h2>
+        : <p className="empty">No hangs have been planned with your gangs yet.</p>}
+      <h2 className="eyebrow">Come hang with the gang</h2>
       {circles.length ? <NewHang circles={circles} onCreated={refresh} />
-        : <p className="empty">You need a circle of your own to plan a hang.</p>}
+        : <p className="empty">Join or start a gang to plan a hang.</p>}
     </>
   );
 }

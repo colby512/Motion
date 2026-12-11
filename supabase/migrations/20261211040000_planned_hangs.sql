@@ -5,24 +5,32 @@ create table public.events (
   title text not null check (char_length(trim(title)) between 1 and 80),
   place_name text not null check (char_length(trim(place_name)) between 1 and 80),
   starts_at timestamptz not null,
+  rsvps_visible boolean not null default false,
   rsvp_token uuid unique
 );
 create index on public.events (host_id);
 create index on public.events (circle_id);
 
+create function private.current_rsvp_display_name()
+returns text language sql stable security invoker set search_path = '' as $$
+  select display_name from public.profiles where id = (select auth.uid());
+$$;
+revoke all on function private.current_rsvp_display_name() from public, anon, authenticated;
+grant execute on function private.current_rsvp_display_name() to authenticated;
+
 create table public.event_rsvps (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.events(id) on delete cascade,
   user_id uuid default auth.uid() references public.profiles(id) on delete cascade,
-  guest_name text,
+  display_name text not null default private.current_rsvp_display_name()
+    check (char_length(display_name) between 1 and 60),
   guest_token uuid,
   status text not null check (status in ('going', 'not_going')),
   unique (event_id, user_id),
   unique (event_id, guest_token),
   check (
-    (user_id is not null and guest_name is null and guest_token is null)
-    or (user_id is null and guest_name is not null and guest_token is not null
-        and char_length(trim(guest_name)) between 1 and 60)
+    (user_id is not null and guest_token is null)
+    or (user_id is null and guest_token is not null)
   )
 );
 
@@ -30,16 +38,17 @@ alter table public.events enable row level security;
 alter table public.event_rsvps enable row level security;
 
 revoke all on public.events, public.event_rsvps from public, anon, authenticated;
-grant select (id, host_id, circle_id, title, place_name, starts_at),
+grant select (id, host_id, circle_id, title, place_name, starts_at, rsvps_visible),
   insert (circle_id, title, place_name, starts_at),
-  update (title, place_name, starts_at), delete on public.events to authenticated;
-grant select (id, event_id, user_id, guest_name, status),
+  update (title, place_name, starts_at, rsvps_visible), delete on public.events to authenticated;
+grant select (id, event_id, user_id, display_name, status),
   insert (event_id, status), update (status), delete on public.event_rsvps to authenticated;
 
 create policy events_read on public.events for select to authenticated
-  using (host_id = (select auth.uid()) or private.is_circle_member(circle_id));
+  using (host_id = (select auth.uid()) or private.is_circle_owner(circle_id) or private.is_circle_member(circle_id));
 create policy events_insert on public.events for insert to authenticated
-  with check (host_id = (select auth.uid()) and private.is_circle_owner(circle_id));
+  with check (host_id = (select auth.uid()) and
+    (private.is_circle_owner(circle_id) or private.is_circle_member(circle_id)));
 create policy events_update on public.events for update to authenticated
   using (host_id = (select auth.uid())) with check (host_id = (select auth.uid()));
 create policy events_delete on public.events for delete to authenticated
@@ -48,7 +57,8 @@ create policy events_delete on public.events for delete to authenticated
 create policy event_rsvps_read on public.event_rsvps for select to authenticated
   using (exists (
     select 1 from public.events e
-    where e.id = event_id and (e.host_id = (select auth.uid()) or user_id = (select auth.uid()))
+    where e.id = event_rsvps.event_id and
+      (e.host_id = (select auth.uid()) or event_rsvps.user_id = (select auth.uid()) or e.rsvps_visible)
   ));
 create policy event_rsvps_insert on public.event_rsvps for insert to authenticated
   with check (user_id = (select auth.uid()) and exists (
@@ -97,10 +107,10 @@ declare v_event_id uuid;
 begin
   select id into v_event_id from public.events where rsvp_token = p_token for share;
   if not found then return false; end if;
-  insert into public.event_rsvps (event_id, user_id, guest_token, guest_name, status)
+  insert into public.event_rsvps (event_id, user_id, guest_token, display_name, status)
     values (v_event_id, null, p_guest_token, trim(p_guest_name), p_status)
   on conflict (event_id, guest_token) do update
-    set guest_name = excluded.guest_name, status = excluded.status;
+    set display_name = excluded.display_name, status = excluded.status;
   return true;
 end $$;
 revoke all on function public.submit_public_event_rsvp(uuid, uuid, text, text) from public, anon, authenticated;

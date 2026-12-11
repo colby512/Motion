@@ -18,6 +18,7 @@ const C_SPORTS = 'aaaaaaaa-0000-4000-8000-000000000001';
 const C_GAMES = 'aaaaaaaa-0000-4000-8000-000000000002';
 const C_OZ = 'aaaaaaaa-0000-4000-8000-000000000009';
 const SPORTS_ID = '22222222-2222-4222-8222-222222222222';
+const GAMES_ID = '33333333-3333-4333-8333-333333333333';
 
 let pass = 0, fail = 0;
 const ok = (cond, name, extra = '') => {
@@ -139,12 +140,14 @@ const { data: hang, error: hangError } = await host.from('events')
 ok(!hangError && !!hang, 'host creates a private hang for their own circle', hangError?.message);
 if (hang) {
   const readHang = c => c.from('events')
-    .select('id, host_id, title, place_name, starts_at, event_rsvps(id, user_id, guest_name, status, person:profiles(display_name))')
+    .select('id, host_id, title, place_name, starts_at, rsvps_visible, event_rsvps(id, user_id, display_name, status)')
     .eq('id', hang.id).maybeSingle();
   const link = (c, enable) => c.rpc('event_rsvp_link', {
     p_event_id: hang.id, ...(enable === undefined ? {} : { p_enable: enable }),
   });
   const publicEvent = token => anon.rpc('get_public_event', { p_token: token });
+  const setRsvpVisibility = (c, visible) => c.from('events')
+    .update({ rsvps_visible: visible }).eq('id', hang.id).select('rsvps_visible');
   const guestToken = randomUUID();
   const guestRsvp = (token, status) => anon.rpc('submit_public_event_rsvp', {
     p_token: token, p_guest_token: guestToken, p_guest_name: 'Demo guest', p_status: status,
@@ -159,11 +162,31 @@ if (hang) {
     result = await readHang(anon);
     ok(!!result.error, 'anon cannot read events directly');
     result = await host.from('events').insert({ ...hangFields, circle_id: C_OZ });
-    ok(!!result.error, 'host cannot create a hang for a circle they do not own');
+    ok(!!result.error, 'a non-member cannot create a hang in another circle');
+    const { data: memberHang, error: memberHangError } = await sports.from('events')
+      .insert({ ...hangFields, circle_id: C_SPORTS }).select('id, host_id').single();
+    ok(!memberHangError && memberHang?.host_id === SPORTS_ID,
+      'a circle member can create a hang and becomes its host', memberHangError?.message);
+    if (memberHang) {
+      try {
+        result = await host.from('events').select('id').eq('id', memberHang.id).maybeSingle();
+        ok(!result.error && !!result.data, 'circle owner can see a member-hosted hang');
+        result = await host.from('events').update({ rsvps_visible: true }).eq('id', memberHang.id).select('id');
+        ok(!result.error && result.data?.length === 0, 'circle owner cannot change visibility on a member-hosted hang');
+        result = await sports.from('events').update({ rsvps_visible: true }).eq('id', memberHang.id)
+          .select('rsvps_visible').single();
+        ok(!result.error && result.data?.rsvps_visible === true, 'member host can enable RSVP visibility');
+      } finally {
+        const { error } = await sports.from('events').delete().eq('id', memberHang.id);
+        ok(!error, 'member host cleans up their hang', error?.message);
+      }
+    }
     result = await host.from('events').insert(hangFields);
     ok(!!result.error, 'a hang cannot be created without choosing a circle');
     result = await sports.from('events').update({ title: 'Hijacked' }).eq('id', hang.id).select('id');
     ok(!result.error && result.data?.length === 0, 'circle member cannot edit event');
+    result = await setRsvpVisibility(sports, true);
+    ok(!result.error && result.data?.length === 0, 'circle member cannot change RSVP visibility on another host’s hang');
     result = await sports.from('events').select('rsvp_token').eq('id', hang.id);
     ok(!!result.error, 'circle member cannot select RSVP tokens');
 
@@ -223,11 +246,40 @@ if (hang) {
       const replies = result.data?.event_rsvps ?? [];
       const guests = replies.filter(rsvp => rsvp.user_id === null);
       ok(!result.error && replies.some(rsvp => rsvp.user_id === SPORTS_ID) &&
-        guests.length === 1 && guests[0].guest_name === 'Demo guest' && guests[0].status === 'not_going',
+        guests.length === 1 && guests[0].display_name === 'Demo guest' && guests[0].status === 'not_going',
       'only one guest response is stored alongside the member RSVP', result.error?.message);
       result = await readHang(sports);
-      ok(!result.error && result.data?.event_rsvps.length === 1 &&
+      ok(!result.error && result.data?.rsvps_visible === false && result.data.event_rsvps.length === 1 &&
         result.data.event_rsvps[0].user_id === SPORTS_ID, 'circle member sees only their own RSVP');
+      const added = await host.from('circle_members').insert({ circle_id: C_SPORTS, user_id: GAMES_ID });
+      ok(!added.error, 'host adds a second member to the test hang’s circle', added.error?.message);
+      try {
+        result = await readHang(games);
+        ok(!result.error && result.data?.event_rsvps.length === 0, 'second member sees no responses with sharing off');
+        result = await setRsvpVisibility(host, true);
+        ok(!result.error && result.data?.[0]?.rsvps_visible === true, 'host enables RSVP visibility');
+        result = await readHang(games);
+        const shared = result.data?.event_rsvps ?? [];
+        ok(!result.error && shared.length === 2 &&
+          shared.some(rsvp => rsvp.user_id === SPORTS_ID && rsvp.display_name && rsvp.status === 'not_going') &&
+          shared.some(rsvp => rsvp.user_id === null && rsvp.display_name === 'Demo guest' && rsvp.status === 'not_going'),
+        'second member sees names and statuses for both member and guest RSVPs with sharing on');
+        result = await outsider.from('event_rsvps').select('id').eq('event_id', hang.id);
+        ok(!result.error && result.data?.length === 0, 'sharing RSVPs does not expose them to outsiders');
+        result = await publicEvent(token);
+        ok(!result.error && result.data?.length === 1 &&
+          Object.keys(result.data[0]).sort().join(',') === 'place_name,starts_at,title',
+        'public RPC still excludes RSVPs and visibility settings while sharing is on');
+        result = await setRsvpVisibility(host, false);
+        ok(!result.error && result.data?.[0]?.rsvps_visible === false, 'host can turn RSVP visibility back off');
+        result = await readHang(games);
+        ok(!result.error && result.data?.event_rsvps.length === 0, 'turning sharing off hides other responses again');
+      } finally {
+        if (!added.error) {
+          const { error } = await host.from('circle_members').delete().eq('circle_id', C_SPORTS).eq('user_id', GAMES_ID);
+          ok(!error, 'host removes the temporary Sports member', error?.message);
+        }
+      }
       result = await link(host, false);
       ok(!result.error && result.data === null, 'host disables the link');
       result = await publicEvent(token);

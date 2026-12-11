@@ -89,7 +89,7 @@ export default function PublicRsvp({ token }: { token: string }) {
           <article className="card">
             <h1 className="card-title">{event.title}</h1>
             <p className="card-sub">{event.place_name} · <time dateTime={event.starts_at}>{formatEventDate(event.starts_at)}</time></p>
-            <p className="privacy-note">No account needed. Only the host sees your response.</p>
+            <p className="privacy-note">No account needed. The host can share your response with the event’s gang.</p>
             <GuestResponse key={token} token={token} />
           </article>}
     </main>
