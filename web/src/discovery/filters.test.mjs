@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import listings from './listings.json' with { type: 'json' };
+import { parseCatalog } from './catalog.ts';
 import { emptyFilters, filterListings } from './filters.ts';
+
+test('catalog accepts the bundled listing shape and an empty list', () => {
+  assert.deepEqual(parseCatalog(JSON.stringify(listings)), listings);
+  assert.deepEqual(parseCatalog('[]'), []);
+});
+
+test('catalog rejects invalid JSON and malformed listing data', () => {
+  assert.throws(() => parseCatalog('['), SyntaxError);
+  assert.throws(() => parseCatalog('{}'), /Invalid discovery catalog/);
+  assert.throws(() => parseCatalog(JSON.stringify([{ ...listings[0], skill: 0 }])), /Invalid discovery catalog/);
+});
 
 test('no filters returns every curated listing in catalog order', () => {
   assert.deepEqual(filterListings(listings, emptyFilters), listings);

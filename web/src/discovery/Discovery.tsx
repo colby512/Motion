@@ -1,17 +1,12 @@
-import { useState } from 'react';
+import { Suspense, use, useState } from 'react';
+import { parseCatalog } from './catalog';
 import { emptyFilters, filterFields, filterListings } from './filters';
-import listings from './listings.json';
 
-const fields = filterFields.map(field => ({
-  ...field,
-  options: [...new Set(listings.map(listing => listing[field.key]))],
-}));
+const catalog = import('./listings.json?raw')
+  .then(module => parseCatalog(module.default))
+  .catch(() => null);
 
 export default function Discovery() {
-  const [filters, setFilters] = useState(emptyFilters);
-  const matches = filterListings(listings, filters);
-  const filtering = fields.some(({ key }) => filters[key] !== '');
-
   return (
     <main className="app discovery">
       <header className="topbar">
@@ -22,10 +17,32 @@ export default function Discovery() {
       <p className="discovery-intro">A curated set of ideas for getting out and meeting people.</p>
       <p className="section-note">These are fictional listings. Distance bands are measured from a sample town center, not your location.</p>
 
+      <Suspense fallback={<div className="empty" role="status">Loading listings…</div>}>
+        <Catalog />
+      </Suspense>
+    </main>
+  );
+}
+
+function Catalog() {
+  const listings = use(catalog);
+  if (listings === null) {
+    return <div className="error" role="alert">Couldn’t load the listings. Reload the page to try again.</div>;
+  }
+  return <Listings listings={listings} />;
+}
+
+function Listings({ listings }: { listings: ReturnType<typeof parseCatalog> }) {
+  const [filters, setFilters] = useState(emptyFilters);
+  const matches = filterListings(listings, filters);
+  const filtering = filterFields.some(({ key }) => filters[key] !== '');
+
+  return (
+    <>
       <fieldset className="discovery-filters">
         <legend className="eyebrow">Filter listings</legend>
         <div className="discovery-grid">
-          {fields.map(({ key, label, any, options }) => (
+          {filterFields.map(({ key, label, any }) => (
             <label key={key}>
               <span className="field-label">{label}</span>
               <select
@@ -34,7 +51,7 @@ export default function Discovery() {
                 onChange={event => setFilters({ ...filters, [key]: event.target.value })}
               >
                 <option value="">{any}</option>
-                {options.map(option => <option key={option}>{option}</option>)}
+                {[...new Set(listings.map(listing => listing[key]))].map(option => <option key={option}>{option}</option>)}
               </select>
             </label>
           ))}
@@ -49,7 +66,9 @@ export default function Discovery() {
           {filtering && <button type="button" className="btn quiet" onClick={() => setFilters(emptyFilters)}>Clear filters</button>}
         </div>
         {matches.length === 0 ? (
-          <div className="empty">No listings match these filters. Try widening your search or clear the filters.</div>
+          <div className="empty">{filtering
+            ? 'No listings match these filters. Try widening your search or clear the filters.'
+            : 'No listings are available right now.'}</div>
         ) : (
           matches.map(listing => (
             <article className="card" key={listing.id}>
@@ -62,6 +81,6 @@ export default function Discovery() {
           ))
         )}
       </section>
-    </main>
+    </>
   );
 }
