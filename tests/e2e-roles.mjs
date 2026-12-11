@@ -1,0 +1,25 @@
+// Gang roles in the UI: make co-leader, then leave and hand the gang on.
+import { createRequire } from 'node:module';
+import { login, IDS, ok, done } from './lib.mjs';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const BASE = process.env.BASE_URL || 'http://localhost:4173';
+const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined;
+const host = await login('host@motion.demo'); const sam = await login('sports@motion.demo');
+const NAME = 'Test roles UI ' + Date.now() % 10000;
+const { data: g } = await host.from('circles').insert({ name: NAME }).select('id').single();
+await host.from('circle_members').insert({ circle_id: g.id, user_id: IDS.sports });
+const browser = await chromium.launch({ proxy });
+const p = await (await browser.newContext({ ...devices['iPhone 15'] })).newPage();
+await p.goto(BASE); await p.getByRole('button', { name: 'Try the demo' }).click();
+await p.getByRole('button', { name: /^Hana / }).click(); await p.getByText('Happening now').waitFor();
+await p.getByRole('button', { name: new RegExp(NAME) }).click();
+const sheet = p.getByRole('dialog');
+await sheet.getByRole('button', { name: 'Make co-leader' }).click();
+await sheet.getByText('Co-leader ·').waitFor();
+ok(true, 'leader makes Sam co-leader from the gang sheet');
+await sheet.getByRole('button', { name: `Leave ${NAME}` }).click();
+await p.getByRole('dialog').waitFor({ state: 'detached' });
+const { data: c } = await sam.from('circles').select('owner_id').eq('id', g.id).single();
+ok(c?.owner_id === IDS.sports, 'leaving hands the gang to the co-leader, gang kept');
+await sam.from('circles').delete().eq('id', g.id);
+await browser.close(); done();

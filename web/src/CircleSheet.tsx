@@ -42,6 +42,11 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
   const createInvite = () => run('invite', () => supabase.from('circle_invites').insert({ circle_id: circle.id }), loadInvites);
   const revoke = (id: string) => run(id, () => supabase.from('circle_invites').update({ revoked_at: new Date().toISOString() }).eq('id', id), loadInvites);
   const del = () => run('delete', () => supabase.from('circles').delete().eq('id', circle.id), onClose);
+  const setRole = (userId: string, role: 'member' | 'co_leader') => run('role' + userId, () => supabase.rpc('set_gang_role', { p_circle_id: circle.id, p_user_id: userId, p_role: role }));
+  const makeLeader = (userId: string) => run('lead' + userId, () => supabase.rpc('transfer_gang', { p_circle_id: circle.id, p_user_id: userId }), onClose);
+  const leaveGang = () => run('leave', () => supabase.rpc('leave_gang', { p_circle_id: circle.id }), onClose);
+  const [confirmLead, setConfirmLead] = useState<string | null>(null);
+  const next = [...circle.members].sort((a, b) => Number(b.role === 'co_leader') - Number(a.role === 'co_leader') || String(a.added_at).localeCompare(String(b.added_at)))[0];
 
   const share = async (code: string) => {
     const url = inviteUrl(code);
@@ -80,7 +85,18 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
             {circle.members.map(m => (
               <div key={m.user_id} className="row" style={{ cursor: 'default' }}>
                 <Avatar name={m.profile?.display_name ?? '?'} size={32} />
-                <span className="row-main row-title">{firstName(m.profile?.display_name)}</span>
+                <span className="row-main">
+                  <span className="row-title">{firstName(m.profile?.display_name)}</span>
+                  <span className="row-sub" style={{ display: 'block' }}>
+                    {m.role === 'co_leader' ? 'Co-leader' : 'Member'} ·{' '}
+                    <button className="link-btn" onClick={() => setRole(m.user_id, m.role === 'co_leader' ? 'member' : 'co_leader')} disabled={busy === 'role' + m.user_id}>
+                      {m.role === 'co_leader' ? 'Make member' : 'Make co-leader'}
+                    </button>{' · '}
+                    {confirmLead === m.user_id
+                      ? <button className="link-btn" onClick={() => makeLeader(m.user_id)} disabled={busy === 'lead' + m.user_id}>Confirm: make leader</button>
+                      : <button className="link-btn" onClick={() => setConfirmLead(m.user_id)}>Make leader</button>}
+                  </span>
+                </span>
                 <button className="btn quiet" onClick={() => remove(m.user_id)} disabled={busy === m.user_id}
                   aria-label={`Remove ${firstName(m.profile?.display_name)} from ${circle.name}`}>
                   {busy === m.user_id ? 'Removing…' : 'Remove'}
@@ -109,6 +125,12 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
           <button className="btn secondary block" onClick={createInvite} disabled={busy === 'invite'}>
             {busy === 'invite' ? 'Creating…' : <><Icon name="link" /> Create invite link</>}
           </button>
+
+          <h3 className="eyebrow">Leave</h3>
+          {next
+            ? <><p className="section-note">Leave without deleting the gang. {firstName(next.profile?.display_name)} becomes leader, and hangs and invites stay.</p>
+                <button className="btn secondary block" onClick={leaveGang} disabled={busy === 'leave'}>{busy === 'leave' ? 'Leaving…' : `Leave ${circle.name}`}</button></>
+            : <p className="section-note">You're the only one here. Invite someone to hand the gang to, or delete it.</p>}
 
           <h3 className="eyebrow">Delete</h3>
           {!confirmDelete

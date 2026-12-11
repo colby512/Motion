@@ -201,3 +201,4 @@ textarea.input { resize: none; min-height: 72px; }
 a.btn { text-decoration: none; }
 .landing-steps .row-sub { white-space: normal; overflow: visible; text-overflow: clip; }
 .quick-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); margin: var(--s2) 0 0; }
+.link-btn { background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
