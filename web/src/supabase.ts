@@ -1,8 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 
-const url = import.meta.env.VITE_SUPABASE_URL as string;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
-if (!url || !key) throw new Error('Missing VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY');
+// Public values (they ship in the bundle anyway). Env vars override them, e.g. for a staging project.
+const url = (import.meta.env.VITE_SUPABASE_URL as string) || 'https://bwnorshaofnvijeqqqcb.supabase.co';
+const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string) || 'sb_publishable_0s3ONDbwIf4gqZYlJq9DVg_qgCj8ECM';
 
 // Publishable key only. All visibility is enforced by Postgres RLS, not by this client.
 export const supabase = createClient(url, key);
