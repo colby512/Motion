@@ -36,7 +36,7 @@ export default function App() {
     return () => data.subscription.unsubscribe();
   }, []);
   const [joinCode, setJoinCode] = useState<string | null>(() => readJoinCode());
-  if (session === undefined) return <div className="app"><div className="skeleton" /></div>;
+  if (session === undefined) return <main className="app signin"><div className="skeleton" role="status" aria-label="Loading sign-in" /></main>;
   if (!session) return <SignIn joinCode={joinCode} />;
   if (!isDemoProject && session.user.user_metadata.motion_onboarding_complete !== true) {
     return <Onboarding key={session.user.id} user={session.user} />;
@@ -87,7 +87,7 @@ function SignIn({ joinCode }: { joinCode: string | null }) {
     <main className="app signin">
       <h1>Motion</h1>
       <p className="lede">Already out? Tell the right friends where you are and why to come, for as long as you're there.</p>
-      {joinCode && <div className="card"><div className="card-why">Sign in to see your circle invite.</div></div>}
+      {joinCode && <div className="card"><div className="card-why"><Icon name="link" /> Sign in to see your gang invite.</div></div>}
       {isDemoProject ? <>
         <button className="btn primary block" onClick={() => setShowDemo(!showDemo)} aria-expanded={showDemo} disabled={!!busy}>Try the demo</button>
         {showDemo && <>
@@ -115,7 +115,7 @@ function SignIn({ joinCode }: { joinCode: string | null }) {
           <button className="btn primary block" disabled={!!busy || !email.trim()}>{busy === 'email' ? 'Sending…' : 'Send me a sign-in link'}</button>
         </form>
         <button className="btn secondary block" onClick={signInWithApple} disabled={!!busy}>{busy === 'apple' ? 'Opening Apple…' : 'Sign in with Apple'}</button>
-        {sent && <p className="foot-note" role="status">Check your email for a sign-in link. Open it in this browser to continue.</p>}
+        {sent && <p className="foot-note" role="status"><Icon name="check" /> Check your email for a sign-in link. Open it in this browser to continue.</p>}
       </>}
       {err && <div className="error" role="alert">{err}</div>}
       <p className="foot-note">No location permission. No public links. Check-ins disappear when time runs out.</p>
@@ -126,7 +126,7 @@ function SignIn({ joinCode }: { joinCode: string | null }) {
 const onboardingFields = [
   { label: 'Your name', maxLength: 60, autoComplete: 'name', title: 'What should friends call you?' },
   { label: 'Spot name', maxLength: 80, autoComplete: 'off', title: 'Save your first spot' },
-  { label: 'Circle name', maxLength: 60, autoComplete: 'off', title: 'Create your first circle' },
+  { label: 'Gang name', maxLength: 60, autoComplete: 'off', title: 'Create your first gang' },
 ];
 
 function Onboarding({ user }: { user: User }) {
@@ -198,9 +198,9 @@ function Onboarding({ user }: { user: User }) {
         <form className="field" onSubmit={save}>
           {field && <>
             <p className="eyebrow">Step {step + 1} of 3</p>
-            <h2>{field.title}</h2>
+            <h2 className="card-title">{field.title}</h2>
             {step === 1 && <p className="section-note">Just a place name. No location needed.</p>}
-            {step === 2 && <p className="section-note">Your circle starts empty. Nothing is shared automatically.</p>}
+            {step === 2 && <p className="section-note">Your gang starts empty. Nothing is shared automatically.</p>}
             <label className="field">
               <span className="field-label">{field.label}</span>
               <input key={step} className="input" required maxLength={field.maxLength} autoComplete={field.autoComplete} value={value} onChange={e => setValue(e.target.value)} disabled={busy} />
@@ -212,7 +212,7 @@ function Onboarding({ user }: { user: User }) {
         </form>
       )}
       {err && <div className="error" role="alert">{err}</div>}
-      <button className="btn quiet" disabled={busy} onClick={() => supabase.auth.signOut()}>Sign out</button>
+      <button className="btn quiet" disabled={busy} onClick={() => supabase.auth.signOut()}><Icon name="logout" /> Sign out</button>
     </main>
   );
 }
