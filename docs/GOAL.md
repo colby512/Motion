@@ -1,36 +1,37 @@
-Build Motion: an iPhone-first app that turns "I'm already here, come join" into real hangouts. Ship a working, tested mobile web app tonight, not a plan. Inspect the folder first; reuse the existing Motion repo and its Supabase project, else start fresh. Never touch unrelated projects.
+Build Motion: an iPhone-first app that turns "I'm already here, come join" into real hangouts. Ship working, tested software, not plans. Reuse the Motion repo (colby512/Motion), Supabase project "motion" and Vercel project "motion". Never touch unrelated projects.
 
 PRODUCT
-Users save spots they really go to and create circles. At a spot they share "Here 45 min, need a fourth" with chosen circles. Those friends see the spot name, time left and why to join; everyone else sees nothing. No GPS, continuous location, routes, history of whereabouts, or data selling. Goal: more time with friends offline, not another feed.
+Users save spots they really go to and put friends in circles. At a spot they share "Here 45 min, need a fourth" with chosen circles. Those friends see the spot, time left and why to join; everyone else sees nothing. No GPS, continuous location, routes, whereabouts history or data selling. More time together offline, not another feed.
+
+WHY WE WIN (Supabase Builder Day: attendees vote, top 3 demo on stage, Supabase judges pick)
+- Voters: anyone can try it on their own phone in under 15 s from a QR code, with no install and no signup wall.
+- Stage: a live two-phone moment. Host taps Share and the friend's phone lights up instantly; Stop sharing and it vanishes.
+- Judges: deep, visible Supabase use. Auth, RLS-only access rules proven by API tests, Realtime, SQL functions, and Storage or Edge Functions only where they earn it.
+- Versus the market: Life360, Find My and Bump track location continuously; Motion shares a named spot, only while you choose. Partiful and Luma plan ahead; Motion covers "right now". BeReal and Instagram are feeds; Motion gets you off the phone. Check each competitor's flow on Mobbin before building, and beat it on fewer taps and clearer privacy.
 
 STACK
-Vite + React + TypeScript mobile web, Supabase Auth + Postgres, hosted on Vercel. Every access rule lives in Postgres (RLS + SQL functions) so a future SwiftUI app reuses it unchanged. One client only. Commit migrations and seed to the repo.
+Vite + React + TypeScript mobile web on Vercel; Supabase Auth + Postgres. Every access rule lives in Postgres (RLS + SQL functions) so the future SwiftUI app reuses it unchanged. Migrations and seed are committed. Design follows CLAUDE.md (hairline bar, Mobbin refs, no AI slop).
 
-MVP
-- Thumb-friendly Home: "Happening now", my spots, one big "Check in".
-- Flow: spot → circle(s) → optional invite → duration (45 min default) → preview exactly who can see it → Share. Then show a countdown and "Stop sharing". Nothing preselected; zero circles can't be shared.
-- Real sign-in and DB reads/writes. Tables: profiles, spots, circles, circle_members, check_ins, check_in_audiences. One generic model.
-- Seed fake users: host, Sports friend, Game Night friend, outsider. Demos: "Pickleball courts · Need a fourth · 45 min" (Sports); "Mahjong night · One seat open · Beginners welcome" (Game Night).
+DONE (keep green)
+Check-in flow with countdown and Stop sharing; "I'm coming"; circles, single-use invite links and per-spot usual circles. 75 API access checks and 29 browser checks pass locally and on production; CI runs them on every push.
 
 ACCESS RULES (server-side, incl. direct API calls)
-- Only the host and current members of selected circles can read an active check-in or its spot.
-- Hosts share only with their own circles and edit only their own check-ins; host_id is immutable.
-- Ending, expiring or removing someone from a circle cuts access on the next read.
-- Anon reads nothing. No public check-in links, no service_role key in the client, fake data only in public demos.
+- Only the host and current members of the selected circles can read an active check-in or its spot.
+- Hosts share only with their own circles and edit only their own check-ins.
+- Ending, expiry, leaving or removal cuts access on the next read.
+- Anon reads nothing. No service_role key in the client. Fake data only in public demos.
 
-ORDER (about 90 min)
-1. Scaffold, Supabase schema + RLS, first page.
-2. One full host → friend check-in through the real DB.
-3. Scripted access tests via the API as host, each friend, outsider and anon: reads, cross-owner writes, stop, expiry, membership removal. Don't call it private or show real data until they all pass. Re-run them against the deployed preview.
-4. Deploy to Vercel. If blocked, keep local working and name the exact missing access. If auth or deploy stalls, ship a clearly labeled fake-data preview.
-5. Then the top stretch item you can finish, phone-layout polish, and a 30-second demo recording. Cut maps, realtime and animation before access tests.
+PARALLEL WORK (docs/PARALLEL_PLAN.md)
+- Claude Code: Realtime live updates, the stage demo, the voter "try it" path, and review of every Devin PR against the access rules and CLAUDE.md before merge.
+- Devin: B planned hangs (PR #1), C real sign-in, D curated discovery (PR #2).
+- Rules: each track keeps to its own files; new migrations get later timestamps; every new table ships RLS plus API tests; nothing merges with red CI. Merge order: C → B → D.
 
 NEXT, IN ORDER
-1. "I'm coming" on a check-in, visible only to the host and its audience. Then create circles, invite members, and per-spot default circles.
-2. Planned hangs: simple event, no-install RSVP link, optional time/place vote. Event links never reveal check-ins.
-3. Discovery: curated pickup games, run-club coffee, language exchange, coworking, jam sessions, FPV/videography meetups, filtered by interest, time, distance and skill. No scraping, no feed.
-4. AI concierge ("free at 6, want something new") returns a few real options with source, time, price and eligibility. Never invent deals or RSVPs, and never share presence automatically.
-5. Native iPhone app on the same backend: manual check-ins, then opt-in circle push, then optional on-device arrival prompts for explicitly enabled spots. A geofence never checks anyone in by itself.
+1. Realtime: the friend's feed updates live on share, stop and "I'm coming", with all reads through RLS. A QR "try it" path where each voter gets an isolated demo.
+2. Review and merge Devin B/C/D. Event links never reveal check-ins by default; the host can opt in per event.
+3. Stage kit: a 60-second script, a 30-second recording, QR posters, and a fallback video.
+4. AI concierge ("free at 6, want something new"): a few real options with source, time, price and eligibility. Never invent deals or RSVPs, and never share presence automatically.
+5. Native iPhone app on the same backend: manual check-ins, then opt-in circle push, then optional on-device arrival prompts for enabled spots. A geofence never checks anyone in by itself.
 
 DONE MEANS
-Report the live URL (or local run steps), the commands to run app and tests, which flows passed (with test output), anything not connected, and the next priority. Start with the smallest real check-in.
+Report the live URL, the commands to run app and tests, which flows passed (with counts), what Devin merged, anything not connected, and the next priority.

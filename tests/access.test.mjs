@@ -41,9 +41,14 @@ const games = await login('games@motion.demo');
 const outsider = await login('outsider@motion.demo');
 const anon = client();
 
+// Own spot per run, so other live demo check-ins on the shared database can't affect results.
+const { data: tmpSpot, error: tse } = await host.from('spots').insert({ name: 'Test courts ' + Date.now() % 100000 }).select('id').single();
+if (tse) throw new Error('could not create test spot: ' + tse.message);
+const SPOT_T = tmpSpot.id;
+
 console.log('\n1. Host shares two check-ins through the real DB');
 const { data: ciSports, error: e1 } = await host.rpc('share_check_in', {
-  p_spot_id: SPOT_PICKLE, p_circle_ids: [C_SPORTS], p_message: 'Need a fourth', p_invite_note: 'Bring a paddle if you have one', p_minutes: 45 });
+  p_spot_id: SPOT_T, p_circle_ids: [C_SPORTS], p_message: 'Need a fourth', p_invite_note: 'Bring a paddle if you have one', p_minutes: 45 });
 ok(!e1 && ciSports, 'host shares Pickleball → Sports', e1?.message);
 const { data: ciGames, error: e2 } = await host.rpc('share_check_in', {
   p_spot_id: SPOT_MAHJONG, p_circle_ids: [C_GAMES], p_message: 'One seat open', p_invite_note: 'Beginners welcome', p_minutes: 90 });
@@ -59,7 +64,7 @@ r = await read(anon);       ok(r.length === 0, 'signed-out (anon) reads nothing'
 r = (await outsider.from('check_ins').select('id')).data || [];
 ok(r.length === 0, 'outsider unfiltered select on check_ins returns 0 rows');
 r = (await sports.from('spots').select('id,name')).data || [];
-ok(ids(r).includes(SPOT_PICKLE) && !ids(r).includes(SPOT_MAHJONG) && r.length === 1, 'Sports friend sees only the shared spot name', JSON.stringify(r));
+ok(ids(r).includes(SPOT_T) && !ids(r).includes(SPOT_MAHJONG) && !ids(r).includes(SPOT_OZ), 'Sports friend sees the shared spot name, not others', JSON.stringify(r));
 r = (await outsider.from('spots').select('id')).data || [];
 ok(r.length === 1 && r[0].id === SPOT_OZ, 'outsider sees only their own spot');
 r = (await sports.from('check_in_audiences').select('*')).data || [];
@@ -103,7 +108,7 @@ console.log('\n5. Revoke membership removes access on next refresh');
 ({ error } = await host.from('circle_members').delete().eq('circle_id', C_SPORTS).eq('user_id', SPORTS_ID));
 ok(!error, 'host removes Sam from Sports', error?.message);
 r = await read(sports);   ok(r.length === 0, 'removed friend can no longer read check-in');
-r = (await sports.from('spots').select('id')).data || []; ok(r.length === 0, 'removed friend can no longer read spot');
+r = (await sports.from('spots').select('id')).data || []; ok(!ids(r).includes(SPOT_T), 'removed friend can no longer read spot');
 r = (await sports.from('check_in_responses').select('*')).data || []; ok(r.length === 0, 'removed friend can no longer read responses');
 ({ error } = await host.from('circle_members').insert({ circle_id: C_SPORTS, user_id: SPORTS_ID }));
 ok(!error, 'host re-adds Sam');
@@ -113,11 +118,11 @@ console.log('\n6. Stop sharing');
 upd = await host.from('check_ins').update({ ended_at: new Date().toISOString() }).eq('id', ciSports).select();
 ok((upd.data || []).length === 1, 'host stops sharing Pickleball', upd.error?.message);
 r = await read(sports);   ok(r.length === 0, 'friend loses access after stop');
-r = (await sports.from('spots').select('id')).data || []; ok(r.length === 0, 'spot name hidden after stop');
+r = (await sports.from('spots').select('id')).data || []; ok(!ids(r).includes(SPOT_T), 'spot name hidden after stop');
 r = await read(host);     ok(r.length === 2, 'host still sees own ended check-in');
 
 console.log('\n7. Expiry (no ended_at, time runs out)');
-const { data: ciShort } = await host.rpc('share_check_in', { p_spot_id: SPOT_PICKLE, p_circle_ids: [C_SPORTS], p_message: 'Quick rally', p_minutes: 5 });
+const { data: ciShort } = await host.rpc('share_check_in', { p_spot_id: SPOT_T, p_circle_ids: [C_SPORTS], p_message: 'Quick rally', p_minutes: 5 });
 r = (await sports.from('check_ins').select('id').eq('id', ciShort)).data || [];
 ok(r.length === 1, 'friend sees short check-in while active');
 const { data: row } = await host.from('check_ins').select('starts_at').eq('id', ciShort).single();
@@ -129,6 +134,7 @@ ok(r.length === 0, 'friend loses access once expired');
 
 // Clean up: end remaining test check-ins.
 await host.from('check_ins').update({ ended_at: new Date().toISOString() }).in('id', [ciGames, ciShort]).is('ended_at', null);
+await host.from('spots').delete().eq('id', SPOT_T);
 
 console.log('\n8. Planned hangs: roles, circle membership and RSVP privacy');
 const hangFields = {

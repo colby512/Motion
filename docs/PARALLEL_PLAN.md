@@ -13,7 +13,7 @@ Rule of thumb: give each agent a slice that touches different files, make CI the
 
 | Track | Agent | Scope | Touches |
 |---|---|---|---|
-| A. Circles + invites | Claude Code | Create and rename circles, invite by link or code, accept, remove member, leave circle. Per-spot default circles (suggested, never preselected). | Migration `circle_invites`, `CheckInSheet.tsx`, new `Circles.tsx` |
+| A. Circles + invites (**done**) | Claude Code | Create and rename circles, invite by link or code, accept, remove member, leave circle. Per-spot default circles (suggested, never preselected). | Migration `circle_invites`, `CheckInSheet.tsx`, new `Circles.tsx` |
 | B. Planned hangs | Devin session 1 | `events`, `event_rsvps`, optional `event_options` votes. Public RSVP page at `/e/:token` served by a SECURITY DEFINER RPC that returns only that event. Never joins check-ins. | Own migration, `web/src/events/*` |
 | C. Real sign-in | Devin session 2 | Email magic link and Sign in with Apple via Supabase Auth, onboarding (name, first spot, first circle). Keep demo accounts behind a "Try the demo" button. | `App.tsx` sign-in only, Auth URL config |
 | D. Discovery (curated) | Devin session 3 | Static curated listings (`web/src/discovery/listings.json`) with interest, time, distance band and skill filters. No scraping, no feed, no DB. | `web/src/discovery/*` only |

@@ -7,11 +7,11 @@ const PRESETS = ['Need a fourth', 'One seat open', 'Come say hi', 'Working here,
 const STEPS = ['Spot', 'Who', 'Why', 'How long', 'Preview'];
 
 type Props = {
-  spots: Spot[]; circles: Circle[]; initialSpot: string | null; myName: string;
+  spots: Spot[]; circles: Circle[]; initialSpot: string | null; myName: string; usual: Record<string, string[]>;
   onClose: () => void; onShared: () => void;
 };
 
-export default function CheckInSheet({ spots, circles, initialSpot, myName, onClose, onShared }: Props) {
+export default function CheckInSheet({ spots, circles, initialSpot, myName, usual, onClose, onShared }: Props) {
   const [step, setStep] = useState(initialSpot ? 1 : 0);
   const [spotId, setSpotId] = useState<string | null>(initialSpot);
   const [circleIds, setCircleIds] = useState<string[]>([]); // never preselected
@@ -20,6 +20,7 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, onCl
   const [minutes, setMinutes] = useState(45);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [remember, setRemember] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -28,6 +29,10 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, onCl
   }, [onClose]);
 
   const spot = spots.find(s => s.id === spotId);
+  // Usual circles are a suggestion the host taps; they are never preselected.
+  const usualIds = (spotId && usual[spotId]?.filter(id => circles.some(c => c.id === id))) || [];
+  const usualNames = circles.filter(c => usualIds.includes(c.id)).map(c => c.name);
+  const sameAsUsual = usualIds.length > 0 && usualIds.length === circleIds.length && usualIds.every(id => circleIds.includes(id));
   const chosen = circles.filter(c => circleIds.includes(c.id));
   const audience = useMemo(() => {
     const m = new Map<string, string>();
@@ -43,8 +48,12 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, onCl
     const { error } = await supabase.rpc('share_check_in', {
       p_spot_id: spotId, p_circle_ids: circleIds, p_message: message.trim(), p_invite_note: note.trim() || null, p_minutes: minutes,
     });
+    if (error) { setBusy(false); setErr(`Couldn't share: ${error.message}`); return; }
+    if (remember && spotId) {
+      await supabase.from('spot_usual_circles').delete().eq('spot_id', spotId);
+      await supabase.from('spot_usual_circles').insert(circleIds.map(circle_id => ({ spot_id: spotId, circle_id })));
+    }
     setBusy(false);
-    if (error) { setErr(`Couldn't share: ${error.message}`); return; }
     onShared();
   };
 
@@ -75,6 +84,11 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, onCl
 
           {step === 1 && (<>
             <p className="section-note">Pick one or more circles. Only the people listed will see this, and only until it ends.</p>
+            {usualIds.length > 0 && !sameAsUsual && (
+              <button className="btn secondary block" style={{ marginBottom: 12 }} onClick={() => setCircleIds(usualIds)}>
+                Use your usual for {spot?.name}: {usualNames.join(' + ')}
+              </button>
+            )}
             {circles.length === 0 && <div className="empty">You don't have any circles yet, so there's no one to share with.</div>}
             {circles.map(c => (
               <button key={c.id} className="choice" role="checkbox" aria-checked={circleIds.includes(c.id)} onClick={() => toggleCircle(c.id)}>
@@ -87,6 +101,15 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, onCl
                 </span>
               </button>
             ))}
+            {circleIds.length > 0 && !sameAsUsual && (
+              <button className="choice" role="checkbox" aria-checked={remember} onClick={() => setRemember(r => !r)}>
+                <span className="check" aria-hidden>{remember ? '✓' : ''}</span>
+                <span className="row-main">
+                  <span className="row-title">Suggest these next time at {spot?.name}</span>
+                  <span className="row-sub" style={{ display: 'block' }}>Shown as a one-tap option, never picked for you</span>
+                </span>
+              </button>
+            )}
           </>)}
 
           {step === 2 && (<>
