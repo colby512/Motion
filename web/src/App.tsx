@@ -6,6 +6,7 @@ import CheckInSheet from './CheckInSheet';
 import CircleSheet from './CircleSheet';
 import JoinScreen from './JoinScreen';
 import { Avatar, Icon, Ring, Toast } from './ui';
+import Concierge from './Concierge';
 
 type Joined = { id: string; name: string; owner: { display_name: string } | null };
 
@@ -363,6 +364,8 @@ function Home({ session }: { session: Session }) {
       )}
       {mine.map(c => <MyCard key={c.id} c={c} now={now} busy={busy === c.id} onStop={() => stop(c.id)} circles={circles ?? []} />)}
       {friends.map(c => <FriendCard key={c.id} c={c} me={me} now={now} busy={busy === c.id} onToggle={() => toggleComing(c)} />)}
+
+      <Concierge me={me} />
 
       <h2 className="eyebrow">Your spots</h2>
       {spots === null ? <div className="skeleton" /> : (
