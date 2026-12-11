@@ -188,3 +188,14 @@ textarea.input { resize: none; min-height: 72px; }
 .card-head > :first-child { flex: 1; min-width: 0; }
 .card-head .countdown { flex: none; }
 .card-sub, .card-title { overflow-wrap: anywhere; }
+/* Landing */
+.landing-hero { padding: var(--s6) 0 var(--s2); }
+.landing-hero h1 { font-size: var(--t-num); letter-spacing: -0.03em; line-height: 1.1; }
+.landing-hero .lede { color: var(--text-2); max-width: 36ch; margin: var(--s3) 0 var(--s5); }
+.landing-steps { margin: 0; padding: 0; list-style: none; }
+.landing-icon { flex: none; width: 36px; height: 36px; border-radius: var(--r-md); display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.landing-points { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s3); color: var(--text-2); }
+.landing-points li { display: flex; gap: var(--s2); align-items: flex-start; }
+.landing-points .icon { color: var(--success); margin-top: 2px; }
+a.btn { text-decoration: none; }
+.landing-steps .row-sub { white-space: normal; overflow: visible; text-overflow: clip; }
