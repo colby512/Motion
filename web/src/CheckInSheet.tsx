@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { supabase, firstName, initials } from './supabase';
+import { supabase, firstName } from './supabase';
+import { Avatar, Icon } from './ui';
 import type { Circle, Spot } from './supabase';
 
 const DURATIONS = [15, 30, 45, 60, 90, 120];
@@ -77,7 +78,7 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, usua
             ? <div className="empty">Save a spot first from the Home screen, for example the courts you play at.</div>
             : spots.map(s => (
               <button key={s.id} className="choice" role="radio" aria-checked={spotId === s.id} onClick={() => setSpotId(s.id)}>
-                <span className="mono-badge" aria-hidden>{initials(s.name)}</span>
+                <Avatar name={s.name} square />
                 <span className="row-main row-title">{s.name}</span>
               </button>
             )))}
@@ -146,7 +147,7 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, usua
               <div className="card-meta">For {minutes} min</div>
               <div className="preview-who">
                 <strong>Who can see this: {audience.length} {audience.length === 1 ? 'person' : 'people'}</strong> in {chosen.map(c => c.name).join(' + ')}
-                <ul>{audience.map(n => <li key={n}>{n}</li>)}</ul>
+                <ul>{audience.map(n => <li key={n} className="who-row"><Avatar name={n} size={28} />{n}</li>)}</ul>
               </div>
             </div>
             <p className="privacy-note">Everyone else sees nothing. No map, no location, no history for friends. It disappears when time runs out or you stop.</p>
@@ -158,7 +159,7 @@ export default function CheckInSheet({ spots, circles, initialSpot, myName, usua
           {step > 0 && <button className="btn secondary" onClick={() => setStep(s => s - 1)} disabled={busy}>Back</button>}
           {step < 4
             ? <button className="btn primary" onClick={() => setStep(s => s + 1)} disabled={!canNext}>Next</button>
-            : <button className="btn primary" onClick={share} disabled={busy || !circleIds.length}>{busy ? 'Sharing…' : `Share with ${audience.length} ${audience.length === 1 ? 'person' : 'people'}`}</button>}
+            : <button className="btn primary" onClick={share} disabled={busy || !circleIds.length}>{busy ? 'Sharing…' : <><Icon name="share" /> {`Share with ${audience.length} ${audience.length === 1 ? 'person' : 'people'}`}</>}</button>}
         </div>
       </section>
     </>

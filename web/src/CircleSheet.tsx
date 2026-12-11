@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, firstName } from './supabase';
 import type { Circle } from './supabase';
+import { Avatar, Icon } from './ui';
 
 type Invite = { id: string; code: string; created_at: string; expires_at: string; revoked_at: string | null; used_at: string | null };
 
@@ -78,6 +79,7 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
             {circle.members.length === 0 && <div className="row" style={{ cursor: 'default' }}><span className="section-note" style={{ margin: 0 }}>No one yet. Send an invite link below.</span></div>}
             {circle.members.map(m => (
               <div key={m.user_id} className="row" style={{ cursor: 'default' }}>
+                <Avatar name={m.profile?.display_name ?? '?'} size={32} />
                 <span className="row-main row-title">{firstName(m.profile?.display_name)}</span>
                 <button className="btn quiet" onClick={() => remove(m.user_id)} disabled={busy === m.user_id}
                   aria-label={`Remove ${firstName(m.profile?.display_name)} from ${circle.name}`}>
@@ -105,7 +107,7 @@ export default function CircleSheet({ circle, onClose, onChanged }: { circle: Ci
             </div>
           )}
           <button className="btn secondary block" onClick={createInvite} disabled={busy === 'invite'}>
-            {busy === 'invite' ? 'Creating…' : 'Create invite link'}
+            {busy === 'invite' ? 'Creating…' : <><Icon name="link" /> Create invite link</>}
           </button>
 
           <h3 className="eyebrow">Delete</h3>

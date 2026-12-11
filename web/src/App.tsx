@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase, CHECK_IN_SELECT, DEMO_USERS, DEMO_PASSWORD, initials, firstName, fmtLeft } from './supabase';
+import { supabase, CHECK_IN_SELECT, DEMO_USERS, DEMO_PASSWORD, firstName, fmtLeft } from './supabase';
 import type { CheckIn, Circle, Spot } from './supabase';
 
 type Joined = { id: string; name: string; owner: { display_name: string } | null };
 import CheckInSheet from './CheckInSheet';
 import CircleSheet from './CircleSheet';
 import JoinScreen from './JoinScreen';
+import { Avatar, Icon, Ring, Toast } from './ui';
 
 const JOIN_KEY = 'motion.pendingInvite';
 function readJoinCode() {
@@ -54,7 +55,7 @@ function SignIn({ invited }: { invited: boolean }) {
       <div className="list">
         {DEMO_USERS.map(u => (
           <button key={u.email} className="row" onClick={() => go(u.email)} disabled={!!busy}>
-            <span className="mono-badge" aria-hidden>{initials(u.name)}</span>
+            <Avatar name={u.name} />
             <span className="row-main">
               <span className="row-title">{u.name}</span>
               <span className="row-sub" style={{ display: 'block' }}>{u.role}</span>
@@ -191,6 +192,8 @@ function Home({ session }: { session: Session }) {
   };
 
   const loading = feed === null && !err;
+  const [toast, setToast] = useState<string | null>(null);
+  const flash = (t: string) => { setToast(t); window.setTimeout(() => setToast(null), 2600); };
 
   return (
     <main className="app">
@@ -199,7 +202,7 @@ function Home({ session }: { session: Session }) {
           <div className="brand">Motion<span className="demo-badge">Demo data</span>{liveOn && <span className="pill live" style={{ marginLeft: 8, verticalAlign: 'middle' }} title="Updates arrive instantly">Live</span>}</div>
           <div className="whoami">Signed in as {name || '…'}</div>
         </div>
-        <button className="btn quiet" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        <button className="btn quiet" onClick={() => supabase.auth.signOut()}><Icon name="logout" /> Sign out</button>
       </header>
 
       {err && <div className="error" role="alert">{err} <button className="btn quiet" onClick={load}>Retry</button></div>}
@@ -207,7 +210,7 @@ function Home({ session }: { session: Session }) {
       <h2 className="eyebrow">Happening now</h2>
       {loading && <><div className="skeleton" /><div className="skeleton" /></>}
       {!loading && live.length === 0 && (
-        <div className="empty">Nobody you know is out right now. When a friend shares a spot with one of your circles, it shows up here until their time runs out.</div>
+        <div className="empty hero-empty"><Icon name="users" size={22} /><span>Nobody you know is out right now. When a friend shares a spot with one of your circles, it shows up here until their time runs out.</span></div>
       )}
       {mine.map(c => <MyCard key={c.id} c={c} now={now} busy={busy === c.id} onStop={() => stop(c.id)} circles={circles ?? []} />)}
       {friends.map(c => <FriendCard key={c.id} c={c} me={me} now={now} busy={busy === c.id} onToggle={() => toggleComing(c)} />)}
@@ -218,9 +221,9 @@ function Home({ session }: { session: Session }) {
           {spots.length === 0 && <div className="row" style={{ cursor: 'default' }}><span className="section-note" style={{ margin: 0 }}>Save the places you actually go. Only you see this list.</span></div>}
           {spots.map(s => (
             <button key={s.id} className="row" onClick={() => setSheetSpot(s.id)}>
-              <span className="mono-badge" aria-hidden>{initials(s.name)}</span>
+              <Avatar name={s.name} square />
               <span className="row-main"><span className="row-title">{s.name}</span></span>
-              <span className="row-chev">Check in</span>
+              <span className="row-chev">Check in <Icon name="chevron" size={16} /></span>
             </button>
           ))}
           <form className="inline-form" onSubmit={addSpot}>
@@ -237,14 +240,14 @@ function Home({ session }: { session: Session }) {
           {circles.length === 0 && <div className="row" style={{ cursor: 'default' }}><span className="section-note" style={{ margin: 0 }}>Make a circle for each group you hang out with, like Sports or Game Night.</span></div>}
           {circles.map(c => (
             <button key={c.id} className="row" onClick={() => setOpenCircle(c.id)}>
-              <span className="mono-badge" aria-hidden>{initials(c.name)}</span>
+              <Avatar name={c.name} square />
               <span className="row-main">
                 <span className="row-title">{c.name}</span>
                 <span className="row-sub" style={{ display: 'block' }}>
                   {c.members.length ? c.members.map(m => firstName(m.profile?.display_name)).join(', ') : 'No members yet'}
                 </span>
               </span>
-              <span className="row-chev">Manage</span>
+              <span className="row-chev">Manage <Icon name="chevron" size={16} /></span>
             </button>
           ))}
           <form className="inline-form" onSubmit={addCircle}>
@@ -259,7 +262,7 @@ function Home({ session }: { session: Session }) {
         <div className="list">
           {joined.map(c => (
             <div key={c.id} className="row" style={{ cursor: 'default' }}>
-              <span className="mono-badge" aria-hidden>{initials(c.name)}</span>
+              <Avatar name={c.name} square />
               <span className="row-main">
                 <span className="row-title">{c.name}</span>
                 <span className="row-sub" style={{ display: 'block' }}>{firstName(c.owner?.display_name)}'s circle</span>
@@ -271,7 +274,7 @@ function Home({ session }: { session: Session }) {
       </>)}
 
       <div className="dock"><div className="dock-inner">
-        <button className="btn primary big block" onClick={() => setSheetSpot(null)} disabled={!spots}>Check in</button>
+        <button className="btn primary big block" onClick={() => setSheetSpot(null)} disabled={!spots}><Icon name="pin" size={20} /> Check in</button>
       </div></div>
 
       {openCircle && circles?.find(c => c.id === openCircle) && (
@@ -279,11 +282,14 @@ function Home({ session }: { session: Session }) {
       )}
       {sheetSpot !== false && spots && circles && (
         <CheckInSheet spots={spots} circles={circles} initialSpot={sheetSpot} myName={name} usual={usual}
-          onClose={() => setSheetSpot(false)} onShared={() => { setSheetSpot(false); load(); }} />
+          onClose={() => setSheetSpot(false)} onShared={() => { setSheetSpot(false); load(); flash('You’re live. Your circles can see it now.'); }} />
       )}
+      <Toast text={toast} />
     </main>
   );
 }
+
+const total = (c: CheckIn) => new Date(c.ends_at).getTime() - new Date(c.starts_at).getTime();
 
 function MyCard({ c, now, busy, onStop, circles }: { c: CheckIn; now: number; busy: boolean; onStop: () => void; circles: Circle[] }) {
   const left = new Date(c.ends_at).getTime() - now;
@@ -293,16 +299,17 @@ function MyCard({ c, now, busy, onStop, circles }: { c: CheckIn; now: number; bu
     <article className="card mine" aria-label={`Your check-in at ${c.spot?.name}`}>
       <div className="card-head">
         <div>
-          <span className="pill live">Sharing</span>
+          <span className="pill live"><Icon name="bolt" size={12} /> Sharing</span>
           <div className="card-title" style={{ marginTop: 6 }}>{c.spot?.name}</div>
           <div className="card-sub">Visible to {aud.map(a => a.name).join(' + ') || 'only you'} · {people.size} {people.size === 1 ? 'person' : 'people'}</div>
         </div>
-        <div className="countdown" aria-live="off">{fmtLeft(left)}<small>left</small></div>
+        <div className="countdown" aria-live="off" aria-label={`${fmtLeft(left)} left`}><Ring left={left} total={total(c)}>{fmtLeft(left)}</Ring></div>
       </div>
       <div className="card-why">{c.message}</div>
       {c.invite_note && <div className="card-note">{c.invite_note}</div>}
-      <div className="card-meta">
-        {c.responses.length ? `Coming: ${c.responses.map(r => firstName(r.who?.display_name)).join(', ')}` : 'No one has said they’re coming yet'}
+      <div className="card-meta who-row">
+        {c.responses.length > 0 && <span className="avatar-stack">{c.responses.map(r => <Avatar key={r.user_id} name={r.who?.display_name ?? '?'} size={28} />)}</span>}
+        <span>{c.responses.length ? `Coming: ${c.responses.map(r => firstName(r.who?.display_name)).join(', ')}` : 'No one has said they’re coming yet'}</span>
       </div>
       <div className="card-actions">
         <button className="btn danger block" onClick={onStop} disabled={busy}>{busy ? 'Stopping…' : 'Stop sharing'}</button>
@@ -318,18 +325,21 @@ function FriendCard({ c, me, now, busy, onToggle }: { c: CheckIn; me: string; no
   return (
     <article className="card" aria-label={`${firstName(c.host?.display_name)} at ${c.spot?.name}`}>
       <div className="card-head">
-        <div>
-          <div className="card-sub">{firstName(c.host?.display_name)} is at</div>
-          <div className="card-title">{c.spot?.name}</div>
+        <div className="who-row">
+          <Avatar name={c.host?.display_name ?? '?'} size={40} />
+          <div>
+            <div className="card-sub">{firstName(c.host?.display_name)} is at</div>
+            <div className="card-title">{c.spot?.name}</div>
+          </div>
         </div>
-        <div className="countdown">{fmtLeft(left)}<small>left</small></div>
+        <div className="countdown" aria-label={`${fmtLeft(left)} left`}><Ring left={left} total={total(c)}>{fmtLeft(left)}</Ring></div>
       </div>
       <div className="card-why">{c.message}</div>
       {c.invite_note && <div className="card-note">{c.invite_note}</div>}
       {others.length > 0 && <div className="card-meta">Also coming: {others.map(r => firstName(r.who?.display_name)).join(', ')}</div>}
       <div className="card-actions">
         <button className={`btn block ${coming ? 'on' : 'secondary'}`} onClick={onToggle} disabled={busy} aria-pressed={coming}>
-          {coming ? 'You’re coming · Undo' : 'I’m coming'}
+          <Icon name={coming ? 'check' : 'hand'} /> {coming ? 'You’re coming · Undo' : 'I’m coming'}
         </button>
       </div>
     </article>
