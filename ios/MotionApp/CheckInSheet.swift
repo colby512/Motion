@@ -12,6 +12,10 @@ struct CheckInSheet: View {
   @State private var minutes = 45
   @State private var error: String?
 
+  private var ready: Bool {
+    spot != nil && !chosen.isEmpty && !message.trimmingCharacters(in: .whitespaces).isEmpty
+  }
+
   var body: some View {
     NavigationStack {
       Form {
@@ -23,7 +27,7 @@ struct CheckInSheet: View {
         }
         Section {
           ForEach(gangs) { g in
-            Toggle(g.name, isOn: Binding(get: { chosen.contains(g.id) }, set: { $0 ? chosen.insert(g.id) : chosen.remove(g.id) }))
+            Toggle(g.name, isOn: picked(g.id))
           }
         } header: { Text("Who can see it") } footer: { Text("Only the gangs you pick see this, and only until it ends.") }
         Section("Why come?") { TextField("Need a fourth", text: $message) }
@@ -35,11 +39,15 @@ struct CheckInSheet: View {
         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         ToolbarItem(placement: .confirmationAction) {
           Button("Share") { Task { await share() } }
-            .disabled(spot == nil || chosen.isEmpty || message.trimmingCharacters(in: .whitespaces).isEmpty)
+            .disabled(!ready)
         }
       }
       .task { await load() }
     }
+  }
+
+  private func picked(_ id: UUID) -> Binding<Bool> {
+    Binding(get: { chosen.contains(id) }, set: { on in if on { chosen.insert(id) } else { chosen.remove(id) } })
   }
 
   private func load() async {
