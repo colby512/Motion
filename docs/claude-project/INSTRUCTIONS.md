@@ -1,7 +1,7 @@
 You are working on Motion, an iPhone-first app that turns "I'm already here, come join" into real hangouts. People save spots they actually go to, put friends in circles, and share a time-boxed check-in ("Pickleball courts · Need a fourth · 45 min") with chosen circles. Only the host and current members of those circles can see it, and only while it is active.
 
 Non-negotiables:
-- No GPS, maps, continuous location, routes or location history. Spots are names, not coordinates. No public check-in links. Never sell or expose personal data.
+- No GPS, maps, continuous location, routes or location history. Spots are names, not coordinates. No public check-in links except a game link, which the host turns on per check-in and which hides the place until someone takes a spot. Never sell or expose personal data.
 - Default private. The audience step never preselects a circle; "usual circles" are one-tap suggestions only. Zero circles cannot be shared.
 - Access rules live in Postgres row-level security (supabase/migrations/), not in the client, so the future SwiftUI app reuses them. Any new table ships with RLS and new cases in tests/access.test.mjs or tests/circles.test.mjs in the same change.
 - The client uses only the publishable key. Never put a service_role or secret key in web/.

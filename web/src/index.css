@@ -208,3 +208,18 @@ a.btn { text-decoration: none; }
 .chat-share { margin-top: var(--s3); }
 .chat-share-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); margin-top: var(--s1); }
 .chat-share-row .btn { padding: 0 var(--s2); font-size: var(--t-sm); }
+/* Game link: open spots a friend with no account can take */
+.game { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
+.game .chips { margin-bottom: 0; }
+.game .chip { flex: 1; }
+.game .field-label { margin-bottom: var(--s2); }
+.game .card-note { margin-top: var(--s2); }
+.game-status { margin: 0 0 var(--s3); font-size: var(--t-sm); color: var(--text-2); }
+.game-status strong { display: block; font-size: var(--t-md); color: var(--text); }
+.game-guests { list-style: none; margin: 0 0 var(--s3); padding: 0; }
+.game-guests li { min-height: 44px; }
+.game-when { font-size: var(--t-sm); color: var(--text-3); }
+.game-page { padding-top: var(--s8); }
+.game-page h1 { font-size: var(--t-xl); letter-spacing: -0.02em; line-height: 1.15; margin-top: var(--s2); }
+.game-page p.lede { margin-bottom: var(--s5); }
+.game-page .card { margin-top: var(--s5); }
