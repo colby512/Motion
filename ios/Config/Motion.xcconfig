@@ -1,0 +1,9 @@
+// Change these two lines to put Motion on a phone. Everything else follows from them.
+MOTION_BUNDLE_ID = com.example.motion
+DEVELOPMENT_TEAM =
+
+// The app and the iMessage extension share one sign-in through this App Group.
+MOTION_APP_GROUP = group.$(MOTION_BUNDLE_ID)
+CODE_SIGN_STYLE = Automatic
+MARKETING_VERSION = 0.1
+CURRENT_PROJECT_VERSION = 1

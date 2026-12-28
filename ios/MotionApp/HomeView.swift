@@ -2,10 +2,10 @@ import SwiftUI
 import Supabase
 
 struct HomeView: View {
+  @Binding var sharing: Bool
   let onSignOut: () -> Void
   @State private var live: [CheckIn]?
   @State private var error: String?
-  @State private var sharing = false
   @State private var me: UUID?
 
   var body: some View {
