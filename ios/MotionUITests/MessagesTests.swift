@@ -47,8 +47,10 @@ final class MessagesTests: XCTestCase {
 
   // Apple's own "what's new" sheets, which a fresh simulator can show on any launch or return.
   private func dismissWelcome() {
-    for _ in 0..<3 where messages.buttons["Continue"].waitForExistence(timeout: 4) {
-      messages.buttons["Continue"].tap()
+    let next = messages.buttons.matching(NSPredicate(format: "label IN {'Continue', 'OK', 'Not Now'}")).firstMatch
+    for _ in 0..<8 {
+      guard next.waitForExistence(timeout: 4) else { return }
+      next.tap()
       sleep(1)
     }
   }
