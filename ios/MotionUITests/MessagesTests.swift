@@ -28,7 +28,7 @@ final class MessagesTests: XCTestCase {
 
     // Back in the same chat, the panel has caught up.
     messages.activate()
-    sleep(3)
+    dismissWelcome()
     keep("d-back")
     let one = messages.buttons["1 more"]
     // iOS may have closed the panel meanwhile. If it's still there, it has to update by itself.
@@ -45,14 +45,18 @@ final class MessagesTests: XCTestCase {
     XCTAssertFalse(text.contains("Pickleball"), "and never the place")
   }
 
+  // Apple's own "what's new" sheets, which a fresh simulator can show on any launch or return.
+  private func dismissWelcome() {
+    for _ in 0..<3 where messages.buttons["Continue"].waitForExistence(timeout: 4) {
+      messages.buttons["Continue"].tap()
+      sleep(1)
+    }
+  }
+
   private func openChat() {
     let chat = messages.cells.firstMatch
     XCTAssertTrue(chat.waitForExistence(timeout: 20), "a conversation to open")
-    // A fresh simulator shows a welcome screen over the list first.
-    for label in ["Continue", "Not Now", "OK"] where !chat.isHittable && messages.buttons[label].waitForExistence(timeout: 3) {
-      messages.buttons[label].tap()
-      sleep(1)
-    }
+    dismissWelcome()
     keep("b-messages")
     XCTAssertTrue(chat.isHittable, messages.debugDescription)
     chat.tap()
