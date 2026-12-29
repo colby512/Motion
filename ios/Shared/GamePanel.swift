@@ -9,12 +9,7 @@ struct GamePanel: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         content
-        if let note = model.note {
-          Label(note.text, systemImage: note.isError ? "exclamationmark.circle" : "checkmark.circle")
-            .font(.footnote)
-            .foregroundStyle(note.isError ? Token.danger : Token.success)
-            .accessibilityIdentifier("note")
-        }
+        if case .live = model.phase {} else { note }
         if !model.hangs.isEmpty { hangs }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,9 +49,13 @@ struct GamePanel: View {
         .font(.footnote).foregroundStyle(Token.text2)
       Text(title(checkIn.game)).font(.title3.bold())
     }
+    note
     if open {
-      Button("Add the link to this chat") { Task { await model.sendAgain() } }
-        .buttonStyle(PrimaryButton()).disabled(model.busy)
+      // Once it's in the box, a second tap would only add it twice.
+      if model.note?.isError != false {
+        Button("Add the link to this chat") { Task { await model.sendAgain() } }
+          .buttonStyle(PrimaryButton()).disabled(model.busy)
+      }
       Text("Need a different number?").font(.subheadline.weight(.semibold))
     }
     HStack(spacing: 8) {
@@ -67,6 +66,15 @@ struct GamePanel: View {
     }
     Text("Friends don’t need Motion. They see where you are only after they take a spot.")
       .font(.footnote).foregroundStyle(Token.text2)
+  }
+
+  @ViewBuilder private var note: some View {
+    if let note = model.note {
+      Label(note.text, systemImage: note.isError ? "exclamationmark.circle" : "checkmark.circle")
+        .font(.footnote)
+        .foregroundStyle(note.isError ? Token.danger : Token.success)
+        .accessibilityIdentifier("note")
+    }
   }
 
   private func title(_ game: Game?) -> String {
