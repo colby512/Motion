@@ -26,7 +26,7 @@ struct GamePanel: View {
     case .signedOut:
       message("Sign in to Motion", "Open Motion, sign in, then come back to this chat.", "Open Motion") { model.openApp() }
     case .notLive:
-      message("You’re not checked in", "Check in where you are, then come back here to ask for players.", "Check in") { model.openApp() }
+      message("You’re not checked in", "Check in where you are, then open Motion in this chat again.", "Check in") { model.openApp() }
     case .failed(let why):
       message("Something went wrong", why, "Try again") { Task { await model.load() } }
     case .live(let checkIn):

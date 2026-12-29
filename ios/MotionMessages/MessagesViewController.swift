@@ -18,7 +18,7 @@ final class MessagesViewController: MSMessagesAppViewController {
     host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(host.view)
     host.didMove(toParent: self)
-    // Messages doesn't call willBecomeActive again after a trip to Motion to check in.
+    // iOS usually closes the panel on a trip to Motion to check in. If it didn't, catch up.
     NotificationCenter.default.addObserver(forName: .NSExtensionHostWillEnterForeground, object: nil, queue: .main) { [weak self] _ in
       Task { @MainActor in await self?.model.load() }
     }

@@ -32,10 +32,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with: { name: pictures, path: /tmp/motion-pictures, if-no-files-found: warn }
-      - name: Pictures in the log (temporary)
-        if: ${{ !cancelled() }}
-        run: |
-          for p in /tmp/motion-pictures/*.png; do
-            sips -s format jpeg -s formatOptions 55 --resampleWidth 390 "$p" --out /tmp/p.jpg >/dev/null
-            echo "PIC $(basename "$p" .png) $(base64 -i /tmp/p.jpg | tr -d '\n')"
-          done

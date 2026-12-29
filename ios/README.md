@@ -16,7 +16,8 @@ the link in their browser and take a spot. They don't need Motion or an account.
   person's phone, so it's no use to anyone who doesn't have Motion.
 - The message never names the place. People see it only after they take a spot.
 - It never sends anything by itself.
-- The host has to be checked in. If they aren't, the extension opens the app to do that first.
+- The host has to be checked in. If they aren't, the extension opens the app to do that first,
+  and they open Motion in the chat again afterwards.
 - Planned hangs with a guest link turned on can be sent the same way.
 - WhatsApp has no equivalent, so it uses the web app's share links instead.
 
