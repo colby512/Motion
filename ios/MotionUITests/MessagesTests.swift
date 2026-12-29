@@ -17,9 +17,15 @@ final class MessagesTests: XCTestCase {
     addTeardownBlock { @MainActor in self.stopSharing() }
 
     messages.launch()
-    keep("b-messages")
     let chat = messages.cells.firstMatch
     XCTAssertTrue(chat.waitForExistence(timeout: 20), "a conversation to open")
+    // A fresh simulator shows a welcome screen over the list first.
+    for label in ["Continue", "Not Now", "OK"] where !chat.isHittable && messages.buttons[label].waitForExistence(timeout: 3) {
+      messages.buttons[label].tap()
+      sleep(1)
+    }
+    keep("b-messages")
+    XCTAssertTrue(chat.isHittable, messages.debugDescription)
     chat.tap()
     openMotionPanel()
     let one = messages.buttons["1 more"]
