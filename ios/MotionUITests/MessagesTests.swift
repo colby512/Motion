@@ -28,8 +28,12 @@ final class MessagesTests: XCTestCase {
 
     // Back in the same chat, the panel has caught up.
     messages.activate()
+    sleep(3)
+    keep("d-back")
     let one = messages.buttons["1 more"]
-    XCTAssertTrue(one.waitForExistence(timeout: 30), "the panel sees the check-in made in the app")
+    // iOS may have closed the panel meanwhile. If it's still there, it has to update by itself.
+    if !one.waitForExistence(timeout: 20), !messages.staticTexts["You’re not checked in"].exists { openMotionPanel() }
+    XCTAssertTrue(one.waitForExistence(timeout: 20), "the panel sees the check-in made in the app")
     keep("d-panel")
     one.tap()
     XCTAssertTrue(messages.staticTexts["note"].waitForExistence(timeout: 20) || messages.otherElements["note"].exists)
