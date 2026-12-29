@@ -1,7 +1,7 @@
 import XCTest
 
-/// The whole path on a simulator: sign in, check in, open Messages, tap "1 more" in the Motion panel,
-/// and find the game link in the message box. Uses the synthetic demo accounts and stops sharing at the end.
+/// The whole path on a simulator: sign in, open Motion in a chat, jump to the app to check in, come back,
+/// tap "1 more", and find the game link in the message box. Uses the synthetic demo accounts and stops sharing at the end.
 final class MessagesTests: XCTestCase {
   private let app = XCUIApplication()
   private let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
@@ -13,21 +13,21 @@ final class MessagesTests: XCTestCase {
     if app.buttons["Hana"].waitForExistence(timeout: 15) { app.buttons["Hana"].tap() }
     XCTAssertTrue(app.buttons["Check in"].waitForExistence(timeout: 20), "signed in")
     keep("a-home")
-    checkIn()
-    addTeardownBlock { @MainActor in self.stopSharing() }
+    stopSharing()
 
+    // Not checked in yet: the panel says so, and its button opens the app on the check-in form.
     messages.launch()
-    let chat = messages.cells.firstMatch
-    XCTAssertTrue(chat.waitForExistence(timeout: 20), "a conversation to open")
-    // A fresh simulator shows a welcome screen over the list first.
-    for label in ["Continue", "Not Now", "OK"] where !chat.isHittable && messages.buttons[label].waitForExistence(timeout: 3) {
-      messages.buttons[label].tap()
-      sleep(1)
-    }
-    keep("b-messages")
-    XCTAssertTrue(chat.isHittable, messages.debugDescription)
-    chat.tap()
+    openChat()
     openMotionPanel()
+    XCTAssertTrue(messages.staticTexts["You’re not checked in"].waitForExistence(timeout: 30))
+    keep("d-not-live")
+    messages.buttons["Check in"].tap()
+    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "the button opens Motion")
+    addTeardownBlock { @MainActor in self.app.activate(); self.stopSharing() }
+    checkIn()
+
+    // Back in the same chat, the panel has caught up.
+    messages.activate()
     let one = messages.buttons["1 more"]
     XCTAssertTrue(one.waitForExistence(timeout: 30), "the panel sees the check-in made in the app")
     keep("d-panel")
@@ -41,8 +41,20 @@ final class MessagesTests: XCTestCase {
     XCTAssertFalse(text.contains("Pickleball"), "and never the place")
   }
 
+  private func openChat() {
+    let chat = messages.cells.firstMatch
+    XCTAssertTrue(chat.waitForExistence(timeout: 20), "a conversation to open")
+    // A fresh simulator shows a welcome screen over the list first.
+    for label in ["Continue", "Not Now", "OK"] where !chat.isHittable && messages.buttons[label].waitForExistence(timeout: 3) {
+      messages.buttons[label].tap()
+      sleep(1)
+    }
+    keep("b-messages")
+    XCTAssertTrue(chat.isHittable, messages.debugDescription)
+    chat.tap()
+  }
+
   private func checkIn() {
-    app.buttons["Check in"].tap()
     let spot = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Spot'")).firstMatch
     XCTAssertTrue(spot.waitForExistence(timeout: 10))
     spot.tap()
@@ -59,7 +71,6 @@ final class MessagesTests: XCTestCase {
   }
 
   private func stopSharing() {
-    app.activate()
     let stop = app.buttons["Stop sharing"].firstMatch
     while stop.waitForExistence(timeout: 5) { stop.tap(); sleep(2) }
   }
