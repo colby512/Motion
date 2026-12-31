@@ -1,31 +1,50 @@
-# Motion for iPhone (starter, NOT YET COMPILED)
+# Motion for iPhone
 
-SwiftUI client on the same Supabase backend as the web app. Every access rule is
-already in Postgres (RLS + `share_check_in`), so this app adds no rules of its own.
+A SwiftUI app and an iMessage extension on the same Supabase backend as the web app. Every access
+rule is already in Postgres, so neither adds rules of its own.
 
-**Status:** written without Xcode; it has never been compiled or run. Treat it as a
-starting point. Verify on a Mac before relying on it.
+**Status:** both build, and CI tries the extension inside Messages on a simulated iPhone
+(`.github/workflows/ios.yml`). Neither has run on a real phone yet. Sign-in here is demo accounts only.
 
-Scope, in the order from the product plan:
-1. Manual check-ins (this starter): sign in, pick a spot, pick gangs (nothing
-   preselected), duration, preview who can see it, share; see what's happening now; stop sharing.
-2. Later: opt-in push to a gang when someone checks in.
-3. Later: optional on-device arrival prompts for spots the user explicitly enables.
-   A geofence only ever *asks*; it never checks anyone in by itself, and no location leaves the phone.
+## The iMessage extension
 
-## Build
-1. Xcode 16+, new iOS App project named `MotionApp`, SwiftUI, iOS 17.
-2. File → Add Package Dependencies → `https://github.com/supabase/supabase-swift` (product `Supabase`).
-3. Replace the generated Swift files with the ones in `MotionApp/`.
-4. Run. It uses the publishable key only (never a secret or service_role key).
+In any group chat, the host opens Motion from the app drawer and taps **1 more**, **2 more** or
+**3 more**. A message with a game link lands in the message box, and the host taps send. Friends open
+the link in their browser and take a spot. They don't need Motion or an account.
 
-## iMessage extension (`MotionMessages/`, NOT YET COMPILED)
-Add an **iMessage Extension** target named `MotionMessages` to the same Xcode project and
-replace its view controller with `MotionMessages/MessagesViewController.swift`. Put the
-`supabase` client in a file shared by both targets, and turn on the same App Group for both,
-with the client's auth storage pointed at that group's keychain, so the extension sees the app's sign-in.
+- It sends text with a link, not an app card. A card is delivered to the Motion extension on the other
+  person's phone, so it's no use to anyone who doesn't have Motion.
+- A game message never names the place. People see it only after they take a spot.
+- It never sends anything by itself.
+- The host has to be checked in. If they aren't, the extension opens the app to do that first,
+  and they open Motion in the chat again afterwards.
+- Planned hangs with a guest link turned on can be sent the same way. Their page shows the place and time to
+  anyone who opens the link, before they answer, and the panel says so.
+- WhatsApp has no equivalent, so it uses the web app's share links instead.
 
-What it sends: the bubble says only "I'm out right now" or the hang title; the link opens
-Motion, where the database decides who sees the details. It never sends anything without the
-person tapping Send. WhatsApp has no equivalent extension point for friend group chats, so
-WhatsApp uses the web app's prefilled share links instead.
+Game links open `/g/<code>` on the web app, so that page has to be live first.
+
+## Put it on your phone
+
+1. Open `Motion.xcodeproj` in Xcode 16 or later.
+2. In `Config/Motion.xcconfig`, set `MOTION_BUNDLE_ID` to one you own and `DEVELOPMENT_TEAM` to your team ID.
+3. Pick your phone, run **MotionApp**, and sign in.
+4. In Messages, open a chat, tap **+**, then **Motion**.
+
+The app and the extension share one sign-in through the App Group named in that file. Xcode registers it
+for you with automatic signing. It needs no Keychain Sharing capability: on iOS an App Group is also a
+keychain access group.
+
+## Layout
+
+- `MotionApp/`: sign in, check in, see what's happening now, stop sharing
+- `MotionMessages/`: the extension's one view controller
+- `Shared/`: the backend client, the panel, and the words that get sent
+- `MotionTests/`: the panel's logic, plus a picture of every state, read back to check its words
+- `MotionUITests/`: the whole path through Messages
+
+## Later
+
+- Push to a gang when someone checks in, opt-in.
+- Arrival prompts for spots the user explicitly turns on. A prompt only ever *asks*. It never checks
+  anyone in by itself, and no location leaves the phone.
