@@ -31,6 +31,7 @@ final class PanelPictures: XCTestCase {
       model.box = box
       await model.load()
       await act(model)
+      withExtendedLifetime(box) {}  // the model holds it weakly
       for style in [UIUserInterfaceStyle.light, .dark] {
         let png = try await picture(GamePanel(model: model), style: style, size: CGSize(width: 390, height: 300))
         try png.write(to: folder.appendingPathComponent("\(name)-\(style == .dark ? "dark" : "light").png"))
@@ -43,7 +44,8 @@ final class PanelPictures: XCTestCase {
   }
 
   func testABlankPanelReadsAsNothing() async throws {
-    XCTAssertEqual(try read(try await picture(Token.bg, style: .light, size: CGSize(width: 390, height: 300))), "")
+    let blank = try await picture(Token.bg, style: .light, size: CGSize(width: 390, height: 300))
+    XCTAssertEqual(try read(blank), "")
   }
 
   /// What a person would read in the picture, as bare letters and digits.

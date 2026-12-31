@@ -3,7 +3,9 @@ on:
   pull_request:
     paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
-# The Messages test checks in on the demo database. It starts minutes after ci's access tests finish, so they don't meet.
+# The Messages test uses the same demo host as ci's access tests. It waits for them to finish first, and it only ever
+# stops its own check-ins, so a ci run that starts later can't lose anything to it.
+permissions: { contents: read, actions: read }
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
@@ -26,8 +28,20 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Motion.xcodeproj -scheme MotionApp -destination "$PHONE" -derivedDataPath /tmp/dd -only-testing:MotionTests 2>&1 | tee /tmp/unit.log | grep -E "error:|Test Case|Executed|\*\*" || { tail -40 /tmp/unit.log; exit 1; }
-      - name: Inside Messages
+      - name: Wait for ci's access tests
+        id: ci
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for _ in $(seq 40); do
+            running=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?per_page=30" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+            echo "ci runs still going: $running"
+            [ "$running" = 0 ] && exit 0
+            sleep 15
+          done
+          echo "ci was still running after 10 minutes"; exit 1
+      - name: Inside Messages
+        if: ${{ !cancelled() && steps.ci.outcome == 'success' }}
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Motion.xcodeproj -scheme MotionApp -destination "$PHONE" -derivedDataPath /tmp/dd -only-testing:MotionUITests 2>&1 | tee /tmp/ui.log | grep -E "error:|Test Case|Executed|\*\*" || { tail -60 /tmp/ui.log; exit 1; }
