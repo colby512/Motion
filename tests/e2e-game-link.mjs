@@ -46,6 +46,14 @@ const url = href.match(/https?:\/\/\S+\/g\/[\w-]+/)?.[0];
 ok(!!url, 'the prefilled message carries the game link');
 ok(!/pickleball courts|court 3/i.test(href), 'the message does not say where');
 
+const hostOnLink = await host.context().newPage();
+await hostOnLink.goto(url);
+await hostOnLink.getByRole('heading', { level: 1 }).waitFor();
+ok(await hostOnLink.getByRole('heading', { name: 'This is your game link' }).isVisible(), 'the host opening their own link is told it is theirs');
+ok(await hostOnLink.getByText('Hana needs one more right now').isVisible(), 'and what their friends see');
+await see(hostOnLink, 'host-on-link');
+await hostOnLink.close();
+
 const ana = await phone(), ben = await phone();
 await ana.goto(url); await ben.goto(url);
 await ana.getByRole('heading', { name: 'Hana needs one more right now' }).waitFor();
@@ -70,6 +78,8 @@ await host.reload();
 await game.getByText('Your game is full').waitFor();
 ok(await game.getByText('Ana', { exact: true }).isVisible(), 'the host sees who is coming');
 ok(await game.getByText('Send the game link').count() === 0, 'a full game stops offering the link');
+ok(await game.getByRole('button', { name: 'Close the link' }).count() === 1, 'the host can close the link while the game is full');
+ok(/still see the place/.test(await game.innerText()), 'and is told that people already in still see the place');
 await see(host, 'host-full');
 
 const sam = await phone();
@@ -83,6 +93,10 @@ await see(sam, 'friend-full');
 await sam.goto(url);
 await sam.getByRole('link', { name: 'Open it in Motion' }).waitFor();
 await see(sam, 'friend-on-link');
+await sam.getByRole('link', { name: 'Open it in Motion' }).click();
+await sam.getByRole('button', { name: /coming|full/ }).waitFor();
+ok(await sam.getByRole('button', { name: 'This game is full' }).isDisabled({ timeout: 3000 }).catch(() => false), "nor from the check-in's own page");
+await see(sam, 'friend-shared-full');
 
 await game.getByRole('button', { name: 'Remove Ana' }).click();
 await game.getByText('1 spot open').waitFor();
@@ -94,6 +108,30 @@ await game.getByText('Link closed').waitFor();
 await ben.reload();
 await ben.getByRole('heading', { name: 'Hana closed this link' }).waitFor();
 await see(host, 'host-closed');
+
+// A browser that keeps nothing, and a host who closes the link while the game is full.
+const cy = await phone();
+await cy.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('no storage', 'QuotaExceededError'); }; });
+await game.getByRole('button', { name: '1 more' }).click();
+await game.getByText('1 spot open').waitFor();
+await cy.goto(url);
+await cy.getByLabel('Your first name').fill('Cy');
+await cy.getByRole('button', { name: 'Take the spot' }).click();
+await cy.getByRole('heading', { name: /Hana expects you by/ }).waitFor();
+ok(await cy.getByText('Keep this tab open').count() === 1, 'a browser that keeps nothing says to keep the tab open');
+await see(cy, 'guest-in-no-storage');
+await cy.reload();
+await cy.getByRole('heading', { level: 1 }).waitFor();
+ok(await cy.getByRole('heading', { name: /Hana expects you by/ }).count() === 1, 'and still has the spot after a reload');
+await host.reload();
+await game.getByText('Your game is full').waitFor();
+await game.getByRole('button', { name: 'Close the link' }).click({ timeout: 5000 }).catch(() => {});
+ok(await game.getByText('Link closed').waitFor({ timeout: 5000 }).then(() => true, () => false), 'closing a full game says it is closed');
+if (await cy.getByRole('button', { name: 'I can’t make it' }).count()) await cy.getByRole('button', { name: 'I can’t make it' }).click();
+await ben.reload();
+await ben.getByRole('heading', { level: 1 }).waitFor();
+ok(await ben.getByRole('heading', { name: 'Hana closed this link' }).count() === 1, 'and it stays closed when someone drops out');
+
 await host.getByRole('button', { name: 'Stop sharing' }).click();
 await game.waitFor({ state: 'detached' });
 await ben.reload();

@@ -47,7 +47,7 @@ Share through `rpc('share_check_in', { p_spot_id, p_circle_ids, p_message, p_inv
 
 ## Access rules (enforced in Postgres)
 
-- An active check-in and its spot name are readable only by the host and current members of the selected circles.
+- An active check-in and its spot name are readable only by the host and current members of the selected circles, and by a guest who holds a spot through a game link (below).
 - Hosts can share only at their own spots, only with their own circles, and edit only their own check-ins (host_id is immutable).
 - Stop sharing, expiry, or removal from a circle cuts access on the next read.
 - Invite codes are 128-bit random and single-use. Invitees never read the invites table, and a preview shows only the circle name and inviter.

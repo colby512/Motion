@@ -32,8 +32,11 @@ export default function HostGame({ checkInId, game, onChanged }: { checkInId: st
     <section className="game" aria-label="Game link">
       {game && (
         <p className="game-status" role="status">
-          <strong>{open ? spotsText(left) : left === 0 ? 'Your game is full' : 'Link closed'}</strong>
-          <span>{open ? `The link closes when ${left === 1 ? 'it’s' : 'they’re'} gone.` : 'Anyone who taps the link now sees that, not where you are.'}</span>
+          <strong>{open ? spotsText(left) : game.closed ? 'Link closed' : 'Your game is full'}</strong>
+          <span>
+            {open ? `The link closes when ${left === 1 ? 'it’s' : 'they’re'} gone.` : `The link turns new people away${game.closed ? '' : ' unless someone drops out'}.`}
+            {!open && game.guests.length > 0 && ' People already in still see the place.'}
+          </span>
         </p>
       )}
       {game && game.guests.length > 0 && (
@@ -57,9 +60,11 @@ export default function HostGame({ checkInId, game, onChanged }: { checkInId: st
       {open && code && (<>
         <ShareToChat label="Send the game link" text={inviteText(left, code)} />
         <p className="card-note">The place stays hidden until someone takes a spot. A forwarded link works for whoever has it.</p>
+      </>)}
+      {game && !game.closed && (
         <button type="button" className="btn quiet" disabled={busy}
           onClick={() => run(supabase.rpc('close_game_link', { p_check_in_id: checkInId }))}><Icon name="x" /> Close the link</button>
-      </>)}
+      )}
       {err && <div className="error" role="alert">{err}</div>}
     </section>
   );

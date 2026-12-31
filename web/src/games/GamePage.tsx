@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { supabase } from '../supabase';
 import { Icon } from '../ui';
-import { clock, isGameCode } from './games';
+import { clock, isGameCode, isOpen, loadGames, needText, spotsLeft } from './games';
+import type { Game as GameSpots } from './games';
 
 type Status = 'open' | 'full' | 'closed' | 'over' | 'in' | 'removed' | 'member';
 type Preview = {
@@ -14,20 +15,53 @@ type Preview = {
 const ARRIVALS = [5, 10, 20, 30];
 
 // The token is what lets this browser see the place again. It never leaves this device
-// except in calls about this one game.
-function guestToken(code: string) {
+// except in calls about this one game. A browser that won't store anything gets the tab's own name
+// instead: that survives a reload, and unlike the address it isn't copied when someone shares the link.
+function guestToken(code: string): { token: string; kept: boolean } {
   const key = `motion-game-v1:${code}`;
   const made = crypto.randomUUID();
   try {
     const saved = localStorage.getItem(key);
-    if (saved) return saved;
+    if (saved) return { token: saved, kept: true };
     localStorage.setItem(key, made);
-  } catch { /* private window: the token lasts until this page closes */ }
-  return made;
+    return { token: made, kept: true };
+  } catch {
+    if (!window.name.startsWith(`${key}=`)) window.name = `${key}=${made}`;
+    return { token: window.name.slice(key.length + 1), kept: false };
+  }
+}
+
+// Signed in, and already allowed to see this check-in: a friend in the gang, or the host trying their own link.
+function Member({ id, host }: { id: string; host: string }) {
+  const [mine, setMine] = useState<boolean>();
+  const [spots, setSpots] = useState<GameSpots>();
+  useEffect(() => {
+    (async () => {
+      const [{ data: auth }, { data: row }, games] = await Promise.all([
+        supabase.auth.getSession(), supabase.from('check_ins').select('host_id').eq('id', id).maybeSingle(), loadGames(),
+      ]);
+      setSpots(games?.[id]);
+      setMine(!!row && row.host_id === auth.session?.user.id);
+    })();
+  }, [id]);
+
+  if (mine === undefined) return <div className="skeleton" role="status" aria-label="Loading the game" />;
+  if (!mine) return (<>
+    <h1>{host} shared this with your gang</h1>
+    <p className="lede">You’re signed in, so you can see it and answer in Motion.</p>
+    <a className="btn primary big block" href={`/c/${id}`}>Open it in Motion</a>
+  </>);
+  const open = !spots || isOpen(spots);
+  const theySee = open ? needText(host, spots ? spotsLeft(spots) : 1) : spots.closed ? `${host} closed this link` : 'This game is full';
+  return (<>
+    <h1>This is your game link</h1>
+    <p className="lede">Friends who aren’t in your gang see “{theySee}”{open && ' and can take a spot'}.</p>
+    <a className="btn primary big block" href="/">Go to your check-in</a>
+  </>);
 }
 
 function Game({ code }: { code: string }) {
-  const [token] = useState(() => guestToken(code));
+  const [{ token, kept }] = useState(() => guestToken(code));
   const [game, setGame] = useState<Preview | null | undefined>(undefined);
   const [name, setName] = useState('');
   const [minutes, setMinutes] = useState(10);
@@ -80,11 +114,7 @@ function Game({ code }: { code: string }) {
     case 'full': return say('This game is full', 'No need to head over. If someone drops out, this page opens up again.');
     case 'closed': return say(`${host} closed this link`, `They have who they need. Ask ${host} if you still want to come.`);
     case 'removed': return say('This spot isn’t yours any more', `Check with ${host} before you head over.`);
-    case 'member': return (<>
-      <h1>{host} shared this with your gang</h1>
-      <p className="lede">You’re signed in, so you can see it and answer in Motion.</p>
-      <a className="btn primary big block" href={`/c/${game.check_in_id}`}>Open it in Motion</a>
-    </>);
+    case 'member': return <Member id={game.check_in_id!} host={host} />;
     case 'in': return (<>
       <span className="pill live"><Icon name="check" size={12} /> You’re in</span>
       <h1>{host} expects you by {clock(game.arrives_at!)}</h1>
@@ -96,11 +126,11 @@ function Game({ code }: { code: string }) {
       </div>
       {retry}
       <button className="btn danger block" onClick={leave} disabled={busy}>I can’t make it</button>
-      <p className="foot-note">This page works in this browser until the game ends.</p>
+      <p className="foot-note">{kept ? 'This page works in this browser until the game ends.' : 'Keep this tab open until you get there. This browser won’t remember your spot once it’s closed.'}</p>
     </>);
     default: return (
       <form onSubmit={take}>
-        <h1>{host} needs {game.spots_left === 1 ? 'one more' : `${game.spots_left} more`} right now</h1>
+        <h1>{needText(host, game.spots_left!)}</h1>
         <p className="lede">Until {clock(game.ends_at!)}. You’ll see the place once you’re in.</p>
         <label className="field">
           <span className="field-label">Your first name</span>
