@@ -14,11 +14,12 @@ the link in their browser and take a spot. They don't need Motion or an account.
 
 - It sends text with a link, not an app card. A card is delivered to the Motion extension on the other
   person's phone, so it's no use to anyone who doesn't have Motion.
-- The message never names the place. People see it only after they take a spot.
+- A game message never names the place. People see it only after they take a spot.
 - It never sends anything by itself.
 - The host has to be checked in. If they aren't, the extension opens the app to do that first,
   and they open Motion in the chat again afterwards.
-- Planned hangs with a guest link turned on can be sent the same way.
+- Planned hangs with a guest link turned on can be sent the same way. Their page shows the place and time to
+  anyone who opens the link, before they answer, and the panel says so.
 - WhatsApp has no equivalent, so it uses the web app's share links instead.
 
 Game links open `/g/<code>` on the web app, so that page has to be live first.
@@ -31,14 +32,15 @@ Game links open `/g/<code>` on the web app, so that page has to be live first.
 4. In Messages, open a chat, tap **+**, then **Motion**.
 
 The app and the extension share one sign-in through the App Group named in that file. Xcode registers it
-for you with automatic signing.
+for you with automatic signing. It needs no Keychain Sharing capability: on iOS an App Group is also a
+keychain access group.
 
 ## Layout
 
 - `MotionApp/`: sign in, check in, see what's happening now, stop sharing
 - `MotionMessages/`: the extension's one view controller
 - `Shared/`: the backend client, the panel, and the words that get sent
-- `MotionTests/`: the panel's logic, plus a picture of every state
+- `MotionTests/`: the panel's logic, plus a picture of every state, read back to check its words
 - `MotionUITests/`: the whole path through Messages
 
 ## Later

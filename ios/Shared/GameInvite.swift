@@ -10,7 +10,8 @@ struct Game: Decodable, Equatable {
 }
 
 /// The words that go in the message box. The link goes last, so Messages can show its preview.
-/// Nothing here may name the place: a group chat can hold people the host didn't pick.
+/// A game never names the place: a group chat can hold people the host didn't pick, so the page shows it only to
+/// people who take a spot. A planned hang's page shows its place to anyone with the link, and the panel says so.
 enum Invite {
   static func game(left: Int, code: String) -> String {
     "We need \(left == 1 ? "one more" : "\(left) more") right now. First to tap is in: \(webBase)/g/\(code)"

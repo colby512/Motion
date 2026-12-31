@@ -42,7 +42,7 @@ final class GamePanelModel {
     guard case .live(let checkIn) = phase else { return }
     await run {
       let code = try await self.service.open(checkIn.id, more: more)
-      try await self.box?.insert(Invite.game(left: more, code: code))
+      try await self.insert(Invite.game(left: more, code: code))
     }
   }
 
@@ -50,12 +50,17 @@ final class GamePanelModel {
     guard case .live(let checkIn) = phase, let game = checkIn.game, game.isOpen else { return }
     await run {
       guard let code = try await self.service.code(checkIn.id) else { throw URLError(.cannotFindHost) }
-      try await self.box?.insert(Invite.game(left: game.left, code: code))
+      try await self.insert(Invite.game(left: game.left, code: code))
     }
   }
 
   func send(_ hang: Hang) async {
-    await run { try await self.box?.insert(Invite.hang(title: hang.title, token: hang.token)) }
+    await run { try await self.insert(Invite.hang(title: hang.title, token: hang.token)) }
+  }
+
+  private func insert(_ text: String) async throws {
+    guard let box else { throw GameError.noConversation }
+    try await box.insert(text)
   }
 
   private func run(_ work: @escaping () async throws -> Void) async {

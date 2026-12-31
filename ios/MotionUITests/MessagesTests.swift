@@ -22,21 +22,31 @@ final class MessagesTests: XCTestCase {
     signIn()
     keep("a-home")
     stopSharing()
-
-    // Not checked in yet: the panel says so, and its button opens the app on the check-in form.
-    messages.launch()
-    openChat()
-    openMotionPanel()
-    XCTAssertTrue(messages.staticTexts["You’re not checked in"].waitForExistence(timeout: 30))
-    keep("d-not-live")
-    messages.buttons["Check in"].tap()
-    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "the button opens Motion")
     addTeardownBlock { @MainActor in self.app.activate(); self.stopSharing() }
-    checkIn()
 
-    // Back in the same chat, the panel has caught up.
-    messages.activate()
-    dismissWelcome()
+    if app.buttons["Stop sharing"].exists {
+      // Someone else is using the demo host right now, so the panel can't say "not checked in". Leave theirs
+      // running and check in from the app: the panel follows the newest check-in, which is this one.
+      app.buttons["Check in"].tap()
+      checkIn()
+      messages.launch()
+      openChat()
+      openMotionPanel()
+    } else {
+      // Not checked in yet: the panel says so, and its button opens the app on the check-in form.
+      messages.launch()
+      openChat()
+      openMotionPanel()
+      XCTAssertTrue(messages.staticTexts["You’re not checked in"].waitForExistence(timeout: 30))
+      keep("d-not-live")
+      messages.buttons["Check in"].tap()
+      XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15), "the button opens Motion")
+      checkIn()
+
+      // Back in the same chat, the panel has caught up.
+      messages.activate()
+      dismissWelcome()
+    }
     keep("d-back")
     let one = messages.buttons["1 more"]
     // iOS may have closed the panel meanwhile. If it's still there, it has to update by itself.
@@ -95,7 +105,7 @@ final class MessagesTests: XCTestCase {
   }
 
   private func stopSharing(_ words: String = "Test: iMessage") {
-    let stop = app.buttons["Stop sharing"].firstMatch
+    let stop = app.cells.containing(.staticText, identifier: words).buttons["Stop sharing"].firstMatch
     while stop.waitForExistence(timeout: 5) { stop.tap(); sleep(2) }
   }
 

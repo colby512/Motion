@@ -85,7 +85,10 @@ struct GamePanel: View {
 
   private var hangs: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("Or send a planned hang").font(.subheadline.weight(.semibold))
+      VStack(alignment: .leading, spacing: 4) {
+        Text("Or send a planned hang").font(.subheadline.weight(.semibold))
+        Text("Anyone who opens this link sees the place and time.").font(.footnote).foregroundStyle(Token.text2)
+      }
       ForEach(model.hangs) { hang in
         Button(hang.title) { Task { await model.send(hang) } }
           .buttonStyle(ChoiceButton()).disabled(model.busy)
