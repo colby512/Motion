@@ -9,6 +9,9 @@ import { Avatar, Icon, Ring, Toast } from './ui';
 import Concierge from './Concierge';
 import SharedCheckIn from './SharedCheckIn';
 import { ShareToChat, checkInLink } from './chat';
+import HostGame from './games/HostGame';
+import { isOpen, loadGames, spotsLeft, spotsText } from './games/games';
+import type { Game, Games } from './games/games';
 
 type Joined = { id: string; name: string; owner: { display_name: string } | null };
 
@@ -131,7 +134,7 @@ function SignIn({ joinCode, sharedId = null }: { joinCode: string | null; shared
         {sent && <p className="foot-note" role="status"><Icon name="check" /> Check your email for a sign-in link. Open it in this browser to continue.</p>}
       </>}
       {err && <div className="error" role="alert">{err}</div>}
-      <p className="foot-note">No location permission. No public links. Check-ins disappear when time runs out.</p>
+      <p className="foot-note">No location permission. Only the gangs you pick see where you are, unless you send a game link. Check-ins disappear when time runs out.</p>
     </main>
   );
 }
@@ -244,17 +247,19 @@ function Home({ session }: { session: Session }) {
   const [newCircle, setNewCircle] = useState('');
   const [joined, setJoined] = useState<Joined[] | null>(null);
   const [usual, setUsual] = useState<Record<string, string[]>>({});
+  const [games, setGames] = useState<Games | null>(null);
   const [openCircle, setOpenCircle] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const nowIso = new Date().toISOString();
-    const [p, s, c, f, j, u] = await Promise.all([
+    const [p, s, c, f, j, u, g] = await Promise.all([
       supabase.from('profiles').select('display_name').eq('id', me).maybeSingle(),
       supabase.from('spots').select('id, name').eq('owner_id', me).order('created_at'),
       supabase.from('circles').select('id, name, members:circle_members(user_id, role, added_at, profile:profiles(display_name))').eq('owner_id', me).order('created_at'),
       supabase.from('check_ins').select(CHECK_IN_SELECT).is('ended_at', null).gt('ends_at', nowIso).order('ends_at'),
       supabase.from('circle_members').select('circle:circles(id, name, owner:profiles!circles_owner_id_fkey(display_name))').eq('user_id', me),
       supabase.from('spot_usual_circles').select('spot_id, circle_id'),
+      loadGames(),
     ]);
     const firstErr = p.error || s.error || c.error || f.error || j.error || u.error;
     if (firstErr) { setErr(`Couldn't refresh: ${firstErr.message}. Pull to retry or check your connection.`); return; }
@@ -267,6 +272,7 @@ function Home({ session }: { session: Session }) {
     const byspot: Record<string, string[]> = {};
     (u.data ?? []).forEach(r => { (byspot[r.spot_id] ??= []).push(r.circle_id); });
     setUsual(byspot);
+    setGames(g);
   }, [me]);
 
   // Refresh on open, every 15s, and when the app returns to the foreground. RLS decides what comes back.
@@ -374,8 +380,8 @@ function Home({ session }: { session: Session }) {
       {!loading && live.length === 0 && (
         <div className="empty hero-empty"><Icon name="users" size={22} /><span>Nobody you know is out right now. When a friend shares a spot with one of your gangs, it shows up here until their time runs out.</span></div>
       )}
-      {mine.map(c => <MyCard key={c.id} c={c} now={now} busy={busy === c.id} onStop={() => stop(c.id)} circles={circles ?? []} />)}
-      {friends.map(c => <FriendCard key={c.id} c={c} me={me} now={now} busy={busy === c.id} onToggle={() => toggleComing(c)} />)}
+      {mine.map(c => <MyCard key={c.id} c={c} now={now} busy={busy === c.id} onStop={() => stop(c.id)} circles={circles ?? []} games={games} onChanged={load} />)}
+      {friends.map(c => <FriendCard key={c.id} c={c} me={me} now={now} busy={busy === c.id} onToggle={() => toggleComing(c)} game={games?.[c.id]} />)}
 
       <Concierge me={me} />
 
@@ -455,9 +461,10 @@ function Home({ session }: { session: Session }) {
 
 const total = (c: CheckIn) => new Date(c.ends_at).getTime() - new Date(c.starts_at).getTime();
 
-function MyCard({ c, now, busy, onStop, circles }: { c: CheckIn; now: number; busy: boolean; onStop: () => void; circles: Circle[] }) {
+function MyCard({ c, now, busy, onStop, circles, games, onChanged }: { c: CheckIn; now: number; busy: boolean; onStop: () => void; circles: Circle[]; games: Games | null; onChanged: () => Promise<void> }) {
   const left = new Date(c.ends_at).getTime() - now;
   const aud = c.audiences.map(a => a.circle).filter(Boolean) as { id: string; name: string }[];
+  const game = games?.[c.id];
   const people = new Set(aud.flatMap(a => circles.find(x => x.id === a.id)?.members.map(m => m.user_id) ?? []));
   return (
     <article className="card mine" aria-label={`Your check-in at ${c.spot?.name}`}>
@@ -471,11 +478,13 @@ function MyCard({ c, now, busy, onStop, circles }: { c: CheckIn; now: number; bu
       </div>
       <div className="card-why">{c.message}</div>
       {c.invite_note && <div className="card-note">{c.invite_note}</div>}
-      <div className="card-meta who-row">
+      {(c.responses.length > 0 || !game?.guests.length) && <div className="card-meta who-row">
         {c.responses.length > 0 && <span className="avatar-stack">{c.responses.map(r => <Avatar key={r.user_id} name={r.who?.display_name ?? '?'} size={28} />)}</span>}
         <span>{c.responses.length ? `Coming: ${c.responses.map(r => firstName(r.who?.display_name)).join(', ')}` : 'No one has said they’re coming yet'}</span>
-      </div>
-      <ShareToChat label="Nudge a group chat" text={`I'm out right now. Open Motion to see where and how long: ${checkInLink(c.id)}`} />
+      </div>}
+      {games && <HostGame checkInId={c.id} game={game} onChanged={onChanged} />}
+      {/* One set of share buttons at a time: an open game link has its own. */}
+      {!(game && isOpen(game)) && <ShareToChat label="Nudge a group chat" text={`I'm out right now. Open Motion to see where and how long: ${checkInLink(c.id)}`} />}
       <div className="card-actions">
         <button className="btn danger block" onClick={onStop} disabled={busy}>{busy ? 'Stopping…' : 'Stop sharing'}</button>
       </div>
@@ -483,10 +492,11 @@ function MyCard({ c, now, busy, onStop, circles }: { c: CheckIn; now: number; bu
   );
 }
 
-function FriendCard({ c, me, now, busy, onToggle }: { c: CheckIn; me: string; now: number; busy: boolean; onToggle: () => void }) {
+function FriendCard({ c, me, now, busy, onToggle, game }: { c: CheckIn; me: string; now: number; busy: boolean; onToggle: () => void; game?: Game }) {
   const left = new Date(c.ends_at).getTime() - now;
   const coming = c.responses.some(r => r.user_id === me);
   const others = c.responses.filter(r => r.user_id !== me);
+  const full = !!game && spotsLeft(game) === 0 && !coming;
   return (
     <article className="card" aria-label={`${firstName(c.host?.display_name)} at ${c.spot?.name}`}>
       <div className="card-head">
@@ -501,10 +511,11 @@ function FriendCard({ c, me, now, busy, onToggle }: { c: CheckIn; me: string; no
       </div>
       <div className="card-why">{c.message}</div>
       {c.invite_note && <div className="card-note">{c.invite_note}</div>}
+      {game && <div className="card-meta">{spotsLeft(game) ? spotsText(spotsLeft(game)) : 'All spots taken'}</div>}
       {others.length > 0 && <div className="card-meta">Also coming: {others.map(r => firstName(r.who?.display_name)).join(', ')}</div>}
       <div className="card-actions">
-        <button className={`btn block ${coming ? 'on' : 'secondary'}`} onClick={onToggle} disabled={busy} aria-pressed={coming}>
-          <Icon name={coming ? 'check' : 'hand'} /> {coming ? 'You’re coming · Undo' : 'I’m coming'}
+        <button className={`btn block ${coming ? 'on' : 'secondary'}`} onClick={onToggle} disabled={busy || full} aria-pressed={coming}>
+          <Icon name={coming ? 'check' : 'hand'} /> {coming ? 'You’re coming · Undo' : full ? 'This game is full' : 'I’m coming'}
         </button>
       </div>
     </article>

@@ -3,7 +3,8 @@
 **Deadline first:** read `docs/SUBMISSION.md` and run `node scripts/deadline.mjs` at the start of every session and before any merge. After feature freeze, only fix, test and deploy.
 
 ## Product guardrails
-- No GPS, maps, routes, location history, or public check-in links. Spots are names, not coordinates.
+- No GPS, maps, routes or location history. Spots are names, not coordinates.
+- No public check-in links, with one exception: a **game link** (`/g/<code>`). It is off until the host makes one for a live check-in, never shows the place, message or note to anyone who hasn't taken a spot, and closes when the spots are gone or the check-in ends. Don't widen it.
 - Nothing is preselected in the audience step. Zero circles cannot be shared.
 - Every access rule lives in Postgres RLS (`supabase/migrations/`). New table means RLS plus new cases in `tests/access.test.mjs` in the same PR.
 - Publishable key only in `web/`. Never service_role or secret keys.
