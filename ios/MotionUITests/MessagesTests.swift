@@ -1,17 +1,25 @@
 import XCTest
 
 /// The whole path on a simulator: sign in, open Motion in a chat, jump to the app to check in, come back,
-/// tap "1 more", and find the game link in the message box. Uses the synthetic demo accounts and stops sharing at the end.
+/// tap "1 more", and find the game link in the message box. Uses the synthetic demo host, which
+/// other people and tests share, so it only ever stops check-ins that carry its own words.
 final class MessagesTests: XCTestCase {
   private let app = XCUIApplication()
   private let messages = XCUIApplication(bundleIdentifier: "com.apple.MobileSMS")
 
   override func setUp() { continueAfterFailure = false }
 
+  func testStopsOnlyItsOwnCheckIns() {
+    signIn()
+    addTeardownBlock { @MainActor in self.app.activate(); self.stopSharing(); self.stopSharing("Test: someone else") }
+    app.buttons["Check in"].tap()
+    checkIn("Test: someone else")
+    stopSharing()
+    XCTAssertTrue(app.staticTexts["Test: someone else"].exists, "another check-in by the same host is left alone")
+  }
+
   func testGameLinkLandsInAGroupChat() {
-    app.launch()
-    if app.buttons["Hana"].waitForExistence(timeout: 15) { app.buttons["Hana"].tap() }
-    XCTAssertTrue(app.buttons["Check in"].waitForExistence(timeout: 20), "signed in")
+    signIn()
     keep("a-home")
     stopSharing()
 
@@ -45,6 +53,12 @@ final class MessagesTests: XCTestCase {
     XCTAssertFalse(text.contains("Pickleball"), "and never the place")
   }
 
+  private func signIn() {
+    app.launch()
+    if app.buttons["Hana"].waitForExistence(timeout: 15) { app.buttons["Hana"].tap() }
+    XCTAssertTrue(app.buttons["Check in"].waitForExistence(timeout: 20), "signed in")
+  }
+
   // Apple's own "what's new" sheets, which a fresh simulator can show on any launch or return.
   private func dismissWelcome() {
     let next = messages.buttons.matching(NSPredicate(format: "label IN {'Continue', 'OK', 'Not Now'}")).firstMatch
@@ -64,7 +78,7 @@ final class MessagesTests: XCTestCase {
     chat.tap()
   }
 
-  private func checkIn() {
+  private func checkIn(_ words: String = "Test: iMessage") {
     let spot = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Spot'")).firstMatch
     XCTAssertTrue(spot.waitForExistence(timeout: 10))
     spot.tap()
@@ -74,13 +88,13 @@ final class MessagesTests: XCTestCase {
     gang.switches.firstMatch.exists ? gang.switches.firstMatch.tap() : gang.tap()
     let why = app.textFields["Need a fourth"]
     why.tap()
-    why.typeText("Test: iMessage")
+    why.typeText(words)
     keep("a-check-in")
     app.buttons["Share"].tap()
-    XCTAssertTrue(app.buttons["Stop sharing"].firstMatch.waitForExistence(timeout: 20), "checked in")
+    XCTAssertTrue(app.staticTexts[words].firstMatch.waitForExistence(timeout: 20), "checked in")
   }
 
-  private func stopSharing() {
+  private func stopSharing(_ words: String = "Test: iMessage") {
     let stop = app.buttons["Stop sharing"].firstMatch
     while stop.waitForExistence(timeout: 5) { stop.tap(); sleep(2) }
   }

@@ -5,12 +5,12 @@ import SwiftUI
 // message with a game link lands in the message box. It is text, not an app card, because a card
 // needs Motion on the other person's phone and a link opens for everyone.
 // Nothing is sent from here: the person taps Send.
-final class MessagesViewController: MSMessagesAppViewController {
+final class MessagesViewController: MSMessagesAppViewController, MessageBox {
   private let model = GamePanelModel(service: LiveGameService())
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    model.insert = { [weak self] text in try await self?.insert(text) }
+    model.box = self
     model.openApp = { [weak self] in self?.extensionContext?.open(URL(string: "motion://checkin")!) }
     let host = UIHostingController(rootView: GamePanel(model: model))
     addChild(host)
@@ -29,7 +29,7 @@ final class MessagesViewController: MSMessagesAppViewController {
     Task { await model.load() }
   }
 
-  private func insert(_ text: String) async throws {
+  func insert(_ text: String) async throws {
     guard let conversation = activeConversation else { throw GameError.noConversation }
     try await conversation.insertText(text)
     requestPresentationStyle(.compact)

@@ -1,6 +1,11 @@
 import Foundation
 import Observation
 
+/// The message box of the chat Motion is open in. Messages owns it, and it can go away at any time.
+@MainActor protocol MessageBox: AnyObject {
+  func insert(_ text: String) async throws
+}
+
 @MainActor @Observable
 final class GamePanelModel {
   enum Phase: Equatable { case loading, signedOut, notLive, live(LiveCheckIn), failed(String) }
@@ -12,7 +17,7 @@ final class GamePanelModel {
   private(set) var note: Note?
   struct Note: Equatable { let text: String; let isError: Bool }
 
-  @ObservationIgnored var insert: (String) async throws -> Void = { _ in }
+  @ObservationIgnored weak var box: MessageBox?
   @ObservationIgnored var openApp: () -> Void = {}
   @ObservationIgnored private let service: GameService
 
@@ -37,7 +42,7 @@ final class GamePanelModel {
     guard case .live(let checkIn) = phase else { return }
     await run {
       let code = try await self.service.open(checkIn.id, more: more)
-      try await self.insert(Invite.game(left: more, code: code))
+      try await self.box?.insert(Invite.game(left: more, code: code))
     }
   }
 
@@ -45,12 +50,12 @@ final class GamePanelModel {
     guard case .live(let checkIn) = phase, let game = checkIn.game, game.isOpen else { return }
     await run {
       guard let code = try await self.service.code(checkIn.id) else { throw URLError(.cannotFindHost) }
-      try await self.insert(Invite.game(left: game.left, code: code))
+      try await self.box?.insert(Invite.game(left: game.left, code: code))
     }
   }
 
   func send(_ hang: Hang) async {
-    await run { try await self.insert(Invite.hang(title: hang.title, token: hang.token)) }
+    await run { try await self.box?.insert(Invite.hang(title: hang.title, token: hang.token)) }
   }
 
   private func run(_ work: @escaping () async throws -> Void) async {
