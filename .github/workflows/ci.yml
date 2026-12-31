@@ -20,3 +20,9 @@ jobs:
         env:
           VITE_SUPABASE_URL: https://bwnorshaofnvijeqqqcb.supabase.co
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0s3ONDbwIf4gqZYlJq9DVg_qgCj8ECM
+      # Needs the game_links migration on the demo project. Fails until it is applied.
+      - run: node tests/game-link.test.mjs
+        if: ${{ !cancelled() }}
+        env:
+          VITE_SUPABASE_URL: https://bwnorshaofnvijeqqqcb.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_0s3ONDbwIf4gqZYlJq9DVg_qgCj8ECM

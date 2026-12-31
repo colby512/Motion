@@ -39,7 +39,7 @@ export default function Landing() {
       <div className="card">
         <ul className="landing-points">
           <li><Icon name="check" /> Every rule is enforced in the database, not the app, and checked by scripted tests.</li>
-          <li><Icon name="check" /> Check-ins have no public links. Removing someone cuts their access on the next read.</li>
+          <li><Icon name="check" /> Check-ins are private to the gangs you pick. A game link is off until you make one, and it hides the place until someone takes a spot.</li>
           <li><Icon name="check" /> No continuous location, no whereabouts history, no data selling.</li>
         </ul>
       </div>
