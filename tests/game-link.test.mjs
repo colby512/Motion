@@ -100,6 +100,11 @@ try {
   ok((await look(code, b)).status === 'open', 'the spot opens again when a friend drops out');
   const race = await Promise.all(Array.from({ length: 6 }, (_, i) => take(code, randomUUID(), 'Racer ' + i)));
   ok(race.filter(x => x.data === 'in').length === 1 && race.filter(x => x.data === 'full').length === 5, 'six taps at once: one gets in', JSON.stringify(race.map(x => x.data)));
+  await host.rpc('close_game_link', { p_check_in_id: ci });
+  await anon.rpc('leave_game_spot', { p_code: code, p_guest_token: a });
+  ok((await look(code, b)).status === 'closed', 'a full game can be closed, and stays closed when someone drops out');
+  await host.rpc('open_game_link', { p_check_in_id: ci, p_more: 1 });
+  await take(code, a);
   r = await sports.from('check_in_responses').insert({ check_in_id: ci });
   ok(!!r.error && /full/.test(r.error.message), "a friend can't say I'm coming to a full game");
 

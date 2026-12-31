@@ -25,6 +25,7 @@ export const spotsText = (n: number) => `${n} ${n === 1 ? 'spot' : 'spots'} open
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 export const gameLink = (code: string) => `${window.location.origin}/g/${code}`;
 export const isGameCode = (s: string) => /^[\w-]{16,64}$/.test(s);
+export const needText = (host: string, left: number) => `${host} needs ${left === 1 ? 'one more' : `${left} more`} right now`;
 // Says nothing about the place: everyone in the chat can read it.
 export const inviteText = (left: number, code: string) =>
   `We need ${left === 1 ? 'one more' : `${left} more`} right now. First to tap is in: ${gameLink(code)}`;
